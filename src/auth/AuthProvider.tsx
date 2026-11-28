@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { clearBooksCache } from '../lib/cache'
+import { claimBooksCache, clearBooksCache } from '../lib/cache'
 import { getSupabase } from '../lib/supabase'
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in'
@@ -28,6 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // onAuthStateChange comunica subito la sessione salvata (evento INITIAL_SESSION)
     // e poi ogni accesso, uscita o rinnovo.
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Qui passano tutte le fini di sessione, non solo "Esci": scadenza, revoca, altro utente.
+      claimBooksCache(session?.user.id ?? null)
       setUserId(session?.user.id ?? null)
       setStatus(session ? 'signed-in' : 'signed-out')
     })
@@ -43,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error
       },
       async signOut() {
-        // La copia locale dell'elenco appartiene a chi era dentro: si toglie all'uscita.
+        // Si cancella subito, anche se la chiamata a Supabase qui sotto dovesse fallire.
         clearBooksCache()
         const { error } = await getSupabase().auth.signOut()
         if (error) throw error

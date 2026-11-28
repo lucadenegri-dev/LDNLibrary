@@ -1,5 +1,5 @@
 import { emptyDraft } from './booksRepo'
-import { loadBooksCache, saveBooksCache } from './cache'
+import { claimBooksCache, loadBooksCache, saveBooksCache } from './cache'
 import type { Book } from './types'
 
 const books: Book[] = [
@@ -27,4 +27,33 @@ test('se il dispositivo rifiuta il salvataggio non dà errore', () => {
     throw new DOMException('QuotaExceededError')
   })
   expect(() => saveBooksCache(books)).not.toThrow()
+})
+
+describe('a chi appartiene la copia locale', () => {
+  test('stesso utente: la copia resta', () => {
+    claimBooksCache('u1')
+    saveBooksCache(books)
+    claimBooksCache('u1')
+    expect(loadBooksCache()).toEqual(books)
+  })
+
+  test('utente diverso: la copia si cancella', () => {
+    claimBooksCache('u1')
+    saveBooksCache(books)
+    claimBooksCache('u2')
+    expect(loadBooksCache()).toBeNull()
+  })
+
+  test('nessun utente: la copia si cancella', () => {
+    claimBooksCache('u1')
+    saveBooksCache(books)
+    claimBooksCache(null)
+    expect(loadBooksCache()).toBeNull()
+  })
+
+  test('copia senza proprietario noto: si cancella al primo accesso', () => {
+    saveBooksCache(books)
+    claimBooksCache('u1')
+    expect(loadBooksCache()).toBeNull()
+  })
 })
