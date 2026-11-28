@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { classifyError, problemMessage } from '../lib/errors'
 import type { BookDraft } from '../lib/types'
 import Cover from './Cover'
@@ -8,12 +8,16 @@ type Props = {
   initial: BookDraft
   onSubmit: (draft: BookDraft) => Promise<void>
   submitLabel: string
+  /** L'indirizzo della copertina attuale, se diverso dal link di Google Books (foto già caricata). */
+  coverPreview?: string | null
+  /** Se presente compare "Cambia copertina"; riceve la foto scelta, da caricare al salvataggio. */
+  onPickCover?: (file: File) => void
 }
 
 const orNull = (text: string) => (text.trim() === '' ? null : text.trim())
 
 /** La scheda di un libro, usata sia per aggiungerlo sia per modificarlo. */
-export default function BookForm({ initial, onSubmit, submitLabel }: Props) {
+export default function BookForm({ initial, onSubmit, submitLabel, coverPreview, onPickCover }: Props) {
   const [title, setTitle] = useState(initial.title)
   const [authors, setAuthors] = useState(initial.authors)
   const [publisher, setPublisher] = useState(initial.publisher ?? '')
@@ -27,6 +31,20 @@ export default function BookForm({ initial, onSubmit, submitLabel }: Props) {
   const [error, setError] = useState<string | null>(null)
   // I dati dell'edizione arrivano già compilati dal catalogo: restano chiusi finché non servono.
   const [detailsOpen, setDetailsOpen] = useState(initial.title.trim() === '')
+  const [pickedPreview, setPickedPreview] = useState<string | null>(null)
+
+  // L'anteprima della foto scelta occupa memoria finché non viene rilasciata.
+  useEffect(() => {
+    return () => {
+      if (pickedPreview) URL.revokeObjectURL(pickedPreview)
+    }
+  }, [pickedPreview])
+
+  function pickCover(file: File | undefined) {
+    if (!file || !onPickCover) return
+    setPickedPreview(URL.createObjectURL(file))
+    onPickCover(file)
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -65,11 +83,27 @@ export default function BookForm({ initial, onSubmit, submitLabel }: Props) {
   return (
     <form onSubmit={handleSubmit} className="book-form stack" noValidate>
       <div className="book-head">
-        <Cover src={initial.coverUrl} title={title || 'Senza titolo'} authors={authors} loading="eager" />
+        <Cover
+          src={pickedPreview ?? coverPreview ?? initial.coverUrl}
+          title={title || 'Senza titolo'}
+          authors={authors}
+          loading="eager"
+        />
         <div className="book-head-text">
           <p className="book-title">{title || 'Nuovo libro'}</p>
           {authors && <p>{authors}</p>}
           {edition && <p className="muted">{edition}</p>}
+          {onPickCover && (
+            <label className="button button-quiet file-button">
+              <span>Cambia copertina</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="visually-hidden"
+                onChange={(event) => pickCover(event.target.files?.[0])}
+              />
+            </label>
+          )}
         </div>
       </div>
 

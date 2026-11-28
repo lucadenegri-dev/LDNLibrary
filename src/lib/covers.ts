@@ -38,3 +38,69 @@ export async function coverSources(books: Book[]): Promise<Record<string, string
   }
   return sources
 }
+
+const MAX_SIDE = 1200
+const JPEG_QUALITY = 0.85
+
+/** Dimensioni che stanno dentro `max` mantenendo le proporzioni, senza mai ingrandire. */
+export function fitWithin(width: number, height: number, max: number): { width: number; height: number } {
+  const scale = Math.min(1, max / Math.max(width, height))
+  return { width: Math.round(width * scale), height: Math.round(height * scale) }
+}
+
+/** Rimpicciolisce la foto sul dispositivo prima di caricarla: una foto del telefono pesa diversi megabyte. */
+export async function resizeImage(file: Blob, max: number = MAX_SIDE): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  try {
+    const { width, height } = fitWithin(bitmap.width, bitmap.height, max)
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Impossibile elaborare la foto')
+    context.drawImage(bitmap, 0, 0, width, height)
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error('Impossibile elaborare la foto'))),
+        'image/jpeg',
+        JPEG_QUALITY,
+      ),
+    )
+  } finally {
+    bitmap.close()
+  }
+}
+
+/**
+ * La cartella è l'id dell'utente (i permessi dello Storage si basano su questo).
+ * Ogni caricamento ha un nome nuovo, così una copertina cambiata non resta quella vecchia in cache.
+ */
+export function coverPathFor(userId: string, bookId: string, stamp: number): string {
+  return `${userId}/${bookId}-${stamp}.jpg`
+}
+
+type UploadDeps = { resize: (file: Blob) => Promise<Blob>; now: () => number }
+
+export async function uploadCover(
+  userId: string,
+  bookId: string,
+  file: Blob,
+  deps: UploadDeps = { resize: resizeImage, now: Date.now },
+): Promise<string> {
+  const path = coverPathFor(userId, bookId, deps.now())
+  const resized = await deps.resize(file)
+  const { error } = await getSupabase()
+    .storage.from(COVERS_BUCKET)
+    .upload(path, resized, { contentType: 'image/jpeg' })
+  if (error) throw error
+  return path
+}
+
+/** Toglie una foto non più usata. Se non ci riesce resta un file orfano: non è un problema dell'utente. */
+export async function removeCover(path: string): Promise<void> {
+  try {
+    await getSupabase().storage.from(COVERS_BUCKET).remove([path])
+  } catch {
+    // vedi sopra
+  }
+}

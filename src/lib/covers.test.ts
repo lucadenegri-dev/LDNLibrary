@@ -1,11 +1,13 @@
 import { emptyDraft } from './booksRepo'
-import { coverSources } from './covers'
+import { coverPathFor, coverSources, fitWithin, removeCover, uploadCover } from './covers'
 import type { Book } from './types'
 
 const createSignedUrls = vi.fn()
+const upload = vi.fn()
+const remove = vi.fn()
 vi.mock('./supabase', () => ({
   COVERS_BUCKET: 'covers',
-  getSupabase: () => ({ storage: { from: () => ({ createSignedUrls }) } }),
+  getSupabase: () => ({ storage: { from: () => ({ createSignedUrls, upload, remove }) } }),
 }))
 
 const book = (id: string, patch: Partial<Book>): Book => ({
@@ -19,6 +21,8 @@ const book = (id: string, patch: Partial<Book>): Book => ({
 
 beforeEach(() => {
   createSignedUrls.mockReset()
+  upload.mockReset()
+  remove.mockReset()
 })
 
 test('senza foto caricate usa i link di Google Books e non chiama Supabase', async () => {
@@ -65,4 +69,38 @@ test('se Supabase restituisce un errore ripiega allo stesso modo', async () => {
   createSignedUrls.mockResolvedValue({ data: null, error: { message: 'no' } })
   const sources = await coverSources([book('a', { coverUrl: 'https://g/a', coverPath: 'u1/a.jpg' })])
   expect(sources).toEqual({ a: 'https://g/a' })
+})
+
+test('fitWithin mantiene le proporzioni e non ingrandisce mai', () => {
+  expect(fitWithin(4032, 3024, 1200)).toEqual({ width: 1200, height: 900 })
+  expect(fitWithin(3024, 4032, 1200)).toEqual({ width: 900, height: 1200 })
+  expect(fitWithin(800, 600, 1200)).toEqual({ width: 800, height: 600 })
+  expect(fitWithin(1200, 1200, 1200)).toEqual({ width: 1200, height: 1200 })
+})
+
+test('coverPathFor: cartella dell’utente, nome con libro e versione', () => {
+  expect(coverPathFor('u1', 'b1', 1700000000000)).toBe('u1/b1-1700000000000.jpg')
+})
+
+test('uploadCover ridimensiona, carica nel percorso dell’utente e lo restituisce', async () => {
+  upload.mockResolvedValue({ data: {}, error: null })
+  const small = new Blob(['jpeg'], { type: 'image/jpeg' })
+  const resize = vi.fn().mockResolvedValue(small)
+  const path = await uploadCover('u1', 'b1', new Blob(['grande']), { resize, now: () => 42 })
+  expect(path).toBe('u1/b1-42.jpg')
+  expect(resize).toHaveBeenCalledTimes(1)
+  expect(upload).toHaveBeenCalledWith('u1/b1-42.jpg', small, { contentType: 'image/jpeg' })
+})
+
+test('uploadCover rilancia l’errore di Supabase', async () => {
+  upload.mockResolvedValue({ data: null, error: { message: 'no', status: 413 } })
+  await expect(
+    uploadCover('u1', 'b1', new Blob(['x']), { resize: async (b) => b, now: () => 1 }),
+  ).rejects.toMatchObject({ status: 413 })
+})
+
+test('removeCover non fallisce mai: una foto orfana non deve bloccare l’utente', async () => {
+  remove.mockRejectedValue(new TypeError('Failed to fetch'))
+  await expect(removeCover('u1/b1-1.jpg')).resolves.toBeUndefined()
+  expect(remove).toHaveBeenCalledWith(['u1/b1-1.jpg'])
 })

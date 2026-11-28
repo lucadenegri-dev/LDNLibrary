@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router'
 import BarcodeScanner from '../components/BarcodeScanner'
 import BookForm from '../components/BookForm'
 import EditionList from '../components/EditionList'
-import { createBook, draftFromEdition, emptyDraft, listBooks } from '../lib/booksRepo'
+import { useAuth } from '../auth/AuthProvider'
+import { createBook, draftFromEdition, emptyDraft, listBooks, updateBook } from '../lib/booksRepo'
 import { loadBooksCache } from '../lib/cache'
+import { uploadCover } from '../lib/covers'
 import { classifyError, problemMessage } from '../lib/errors'
 import { GoogleBooksError, searchByIsbn, searchByText, type GoogleBooksErrorKind } from '../lib/googleBooks'
 import { isBookBarcode, parseIsbn } from '../lib/isbn'
@@ -16,6 +18,7 @@ type Step =
   | { kind: 'start' }
   | { kind: 'editions'; editions: Edition[] }
   | { kind: 'form'; draft: BookDraft }
+  | { kind: 'saved-without-photo'; bookId: string }
 
 type Problem = { message: string; manualIsbn?: string }
 
@@ -29,6 +32,8 @@ const GOOGLE_MESSAGES: Record<GoogleBooksErrorKind, string> = {
 
 export default function AddBook() {
   const navigate = useNavigate()
+  const { userId } = useAuth()
+  const [photo, setPhoto] = useState<File | null>(null)
   const [step, setStep] = useState<Step>({ kind: 'start' })
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -115,6 +120,7 @@ export default function AddBook() {
 
   function openForm(draft: BookDraft) {
     setProblem(null)
+    setPhoto(null)
     setStep({ kind: 'form', draft })
   }
 
@@ -124,7 +130,17 @@ export default function AddBook() {
   }
 
   async function save(draft: BookDraft) {
-    await createBook(draft)
+    const book = await createBook(draft)
+    if (photo && userId) {
+      // La foto ha bisogno dell'id del libro, quindi viene dopo. Se non va, il libro resta salvato.
+      try {
+        const coverPath = await uploadCover(userId, book.id, photo)
+        await updateBook(book.id, { ...draft, coverPath })
+      } catch {
+        setStep({ kind: 'saved-without-photo', bookId: book.id })
+        return
+      }
+    }
     navigate('/')
   }
 
@@ -136,9 +152,9 @@ export default function AddBook() {
   return (
     <main className="screen add-book">
       <header className="topbar">
-        {step.kind === 'start' ? (
+        {step.kind === 'start' || step.kind === 'saved-without-photo' ? (
           <Link to="/" className="back-link">
-            Annulla
+            {step.kind === 'start' ? 'Annulla' : 'Libreria'}
           </Link>
         ) : (
           <button type="button" className="back-link" onClick={backToStart}>
@@ -252,7 +268,21 @@ export default function AddBook() {
       {step.kind === 'form' && (
         <div className="stack">
           {isDuplicate && <p className="message message-warn">Questo libro è già nella tua libreria.</p>}
-          <BookForm initial={step.draft} onSubmit={save} submitLabel="Salva" />
+          <BookForm initial={step.draft} onSubmit={save} submitLabel="Salva" onPickCover={setPhoto} />
+        </div>
+      )}
+
+      {step.kind === 'saved-without-photo' && (
+        <div className="stack">
+          <p className="message message-warn">
+            Libro salvato, ma la foto non è stata caricata. Riprova dalla scheda.
+          </p>
+          <Link to={`/libro/${step.bookId}`} className="button button-primary">
+            Apri la scheda
+          </Link>
+          <Link to="/" className="button">
+            Torna alla libreria
+          </Link>
         </div>
       )}
 

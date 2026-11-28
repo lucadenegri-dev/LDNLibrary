@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createBook, emptyDraft, listBooks } from '../lib/booksRepo'
+import { createBook, emptyDraft, listBooks, updateBook } from '../lib/booksRepo'
+import { uploadCover } from '../lib/covers'
 import { GoogleBooksError, searchByIsbn, searchByText } from '../lib/googleBooks'
 import { getGoogleBooksKey } from '../lib/settingsRepo'
 import type { Book, Edition } from '../lib/types'
@@ -11,6 +12,11 @@ vi.mock('../lib/booksRepo', async (original) => ({
   ...(await original<typeof import('../lib/booksRepo')>()),
   listBooks: vi.fn(),
   createBook: vi.fn(),
+  updateBook: vi.fn(),
+}))
+vi.mock('../lib/covers', async (original) => ({
+  ...(await original<typeof import('../lib/covers')>()),
+  uploadCover: vi.fn(),
 }))
 vi.mock('../lib/googleBooks', async (original) => ({
   ...(await original<typeof import('../lib/googleBooks')>()),
@@ -198,4 +204,40 @@ test('salvataggio: createBook riceve dati, data e nota, poi si torna alla Librer
     coverUrl: 'https://books.google.com/books/content?id=abc123',
   })
   expect(screen.getByTestId('location').textContent).toBe('/')
+})
+
+describe('con una foto di copertina', () => {
+  const file = new File(['foto'], 'copertina.jpg', { type: 'image/jpeg' })
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:anteprima')
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(updateBook).mockImplementation(async (id, draft) => saved({ ...draft, id }))
+  })
+
+  test('crea il libro, carica la foto e poi salva il percorso', async () => {
+    vi.mocked(uploadCover).mockResolvedValue('u1/b1-7.jpg')
+    renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+    const user = await typeIsbn('9788845207051')
+    await user.upload(await screen.findByLabelText('Cambia copertina'), file)
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
+    expect(uploadCover).toHaveBeenCalledWith('u1', 'b1', file)
+    expect(vi.mocked(updateBook).mock.calls[0][0]).toBe('b1')
+    expect(vi.mocked(updateBook).mock.calls[0][1]).toMatchObject({ coverPath: 'u1/b1-7.jpg' })
+  })
+
+  test('se la foto non si carica il libro resta salvato e lo dice', async () => {
+    vi.mocked(uploadCover).mockRejectedValue(new TypeError('Failed to fetch'))
+    renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+    const user = await typeIsbn('9788845207051')
+    await user.upload(await screen.findByLabelText('Cambia copertina'), file)
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(
+      await screen.findByText('Libro salvato, ma la foto non è stata caricata. Riprova dalla scheda.'),
+    ).toBeInTheDocument()
+    expect(createBook).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('link', { name: 'Apri la scheda' })).toHaveAttribute('href', '/libro/b1')
+    expect(screen.queryByRole('button', { name: 'Salva' })).not.toBeInTheDocument()
+  })
 })

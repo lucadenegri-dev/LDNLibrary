@@ -38,3 +38,16 @@ export function formatReadDate(date: string, precision: ReadPrecision): string {
   if (precision === 'month') return `${monthName(month)} ${year}`
   return `${day} ${monthName(month)} ${year}`
 }
+
+/** La frase mostrata nella scheda: "Letto il 28 novembre 2026", "Letto ad aprile 2019", "Letto nel 2008". */
+export function readSentence(date: string, precision: ReadPrecision): string {
+  const { year, month, day } = dateParts(date)
+  if (precision === 'year') return `Letto nel ${year}`
+  if (precision === 'month') {
+    const name = monthName(month)
+    // "ad aprile", "ad agosto": la d eufonica davanti alla stessa vocale.
+    return `Letto ${name.startsWith('a') ? 'ad' : 'a'} ${name} ${year}`
+  }
+  const dayText = day === 1 ? 'il 1º' : day === 8 || day === 11 ? `l'${day}` : `il ${day}`
+  return `Letto ${dayText} ${monthName(month)} ${year}`
+}
