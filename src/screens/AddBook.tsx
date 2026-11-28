@@ -43,6 +43,8 @@ export default function AddBook() {
   const [authorText, setAuthorText] = useState('')
   const [existing, setExisting] = useState<Book[]>(() => loadBooksCache() ?? [])
   const titleInput = useRef<HTMLInputElement>(null)
+  // Ogni ricerca ha un numero: se nel frattempo l'utente ha fatto altro, il risultato in ritardo si scarta.
+  const searchRun = useRef(0)
 
   // Serve solo per avvisare se il libro c'è già: se non si riesce a leggere, vale l'ultimo elenco salvato.
   useEffect(() => {
@@ -56,13 +58,16 @@ export default function AddBook() {
   }, [])
 
   /** Esegue una ricerca su Google Books con la chiave dell'utente, traducendo gli errori in messaggi. */
-  async function search(run: (key: string) => Promise<void>) {
+  async function search(run: (key: string, stillWanted: () => boolean) => Promise<void>) {
+    const mine = ++searchRun.current
+    const stillWanted = () => searchRun.current === mine
     setBusy(true)
     setProblem(null)
     try {
       const key = await getGoogleBooksKey()
-      await run(key)
+      await run(key, stillWanted)
     } catch (err) {
+      if (!stillWanted()) return
       setProblem({
         message:
           err instanceof GoogleBooksError
@@ -70,7 +75,7 @@ export default function AddBook() {
             : problemMessage(classifyError(err, navigator.onLine)),
       })
     } finally {
-      setBusy(false)
+      if (stillWanted()) setBusy(false)
     }
   }
 
@@ -87,8 +92,9 @@ export default function AddBook() {
       setProblem({ message: 'Questo non sembra un ISBN valido. Controlla le cifre.' })
       return
     }
-    await search(async (key) => {
+    await search(async (key, stillWanted) => {
       const editions = await searchByIsbn(parsed.isbn13, key)
+      if (!stillWanted()) return
       if (editions.length === 0) {
         setProblem({ message: 'Nessuna edizione trovata per questo ISBN.', manualIsbn: parsed.isbn13 })
       } else if (editions.length === 1) {
@@ -106,8 +112,9 @@ export default function AddBook() {
       setProblem({ message: 'Scrivi almeno il titolo.' })
       return
     }
-    await search(async (key) => {
+    await search(async (key, stillWanted) => {
       const editions = await searchByText(titleText.trim(), authorText.trim(), key)
+      if (!stillWanted()) return
       if (editions.length === 0) {
         setProblem({
           message: 'Nessuna edizione trovata. Prova con meno parole o inserisci il libro a mano.',
@@ -119,12 +126,17 @@ export default function AddBook() {
   }
 
   function openForm(draft: BookDraft) {
+    // Aprire una scheda annulla qualsiasi ricerca ancora in corso.
+    searchRun.current++
+    setBusy(false)
     setProblem(null)
     setPhoto(null)
     setStep({ kind: 'form', draft })
   }
 
   function backToStart() {
+    searchRun.current++
+    setBusy(false)
     setProblem(null)
     setStep({ kind: 'start' })
   }

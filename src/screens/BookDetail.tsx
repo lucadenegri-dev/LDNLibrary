@@ -116,7 +116,15 @@ export default function BookDetail() {
     return (
       <main className="screen">
         <header className="topbar">
-          <button type="button" className="back-link" onClick={() => setMode('view')}>
+          <button
+            type="button"
+            className="back-link"
+            onClick={() => {
+              // Annullare scarta anche la foto scelta: non deve riapparire a un salvataggio successivo.
+              setPhoto(null)
+              setMode('view')
+            }}
+          >
             Annulla
           </button>
           <h1>Modifica</h1>
@@ -178,7 +186,15 @@ export default function BookDetail() {
         </div>
       ) : (
         <div className="detail-actions">
-          <button type="button" className="button" disabled={readOnly} onClick={() => setMode('edit')}>
+          <button
+            type="button"
+            className="button"
+            disabled={readOnly}
+            onClick={() => {
+              setPhoto(null)
+              setMode('edit')
+            }}
+          >
             Modifica
           </button>
           <button

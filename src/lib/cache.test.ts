@@ -1,5 +1,5 @@
 import { emptyDraft } from './booksRepo'
-import { claimBooksCache, loadBooksCache, saveBooksCache } from './cache'
+import { cacheOwner, claimBooksCache, loadBooksCache, saveBooksCache } from './cache'
 import type { Book } from './types'
 
 const books: Book[] = [
@@ -56,4 +56,12 @@ describe('a chi appartiene la copia locale', () => {
     claimBooksCache('u1')
     expect(loadBooksCache()).toBeNull()
   })
+})
+
+test('cacheOwner dice a chi appartiene la copia locale', () => {
+  expect(cacheOwner()).toBeNull()
+  claimBooksCache('u1')
+  expect(cacheOwner()).toBe('u1')
+  claimBooksCache(null)
+  expect(cacheOwner()).toBeNull()
 })

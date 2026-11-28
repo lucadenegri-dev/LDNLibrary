@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 export const COVERS_BUCKET = 'covers'
+/** Dove supabase-js conserva la sessione sul dispositivo. Fissato qui per poterlo controllare. */
+export const AUTH_STORAGE_KEY = 'libreria.auth'
 
 let client: SupabaseClient | null = null
 
@@ -12,8 +14,23 @@ export function getSupabase(): SupabaseClient {
   if (!url || !key) {
     throw new Error('Configurazione Supabase mancante: compila .env.local')
   }
-  client = createClient(url, key)
+  client = createClient(url, key, {
+    // L'accesso è solo con email e password: nessuna sessione arriva dall'indirizzo della pagina.
+    auth: { storageKey: AUTH_STORAGE_KEY, detectSessionInUrl: false },
+  })
   return client
+}
+
+/**
+ * Vero se sul dispositivo c'è ancora una sessione salvata. Quando Supabase non riesce a rinnovarla
+ * per mancanza di rete la conserva; la toglie solo se è davvero finita.
+ */
+export function hasStoredSession(): boolean {
+  try {
+    return localStorage.getItem(AUTH_STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
 }
 
 export function isSupabaseConfigured(): boolean {

@@ -165,3 +165,21 @@ test('database irraggiungibile e libro non salvato sul dispositivo: solo l’avv
   expect(await screen.findByRole('status')).toHaveTextContent('Non riesco a raggiungere il database.')
   expect(screen.queryByText('Libro non trovato.')).not.toBeInTheDocument()
 })
+
+test('cambio copertina annullato: un salvataggio successivo non carica la foto scartata', async () => {
+  vi.mocked(uploadCover).mockResolvedValue('u1/b1-9.jpg')
+  open({ ...rosa, coverPath: 'u1/b1-1.jpg' })
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Modifica' }))
+  await user.upload(
+    screen.getByLabelText('Cambia copertina'),
+    new File(['foto'], 'scartata.jpg', { type: 'image/jpeg' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Annulla' }))
+  await user.click(screen.getByRole('button', { name: 'Modifica' }))
+  await user.click(screen.getByRole('button', { name: 'Salva modifiche' }))
+  await waitFor(() => expect(updateBook).toHaveBeenCalled())
+  expect(uploadCover).not.toHaveBeenCalled()
+  expect(vi.mocked(updateBook).mock.calls[0][1]).toMatchObject({ coverPath: 'u1/b1-1.jpg' })
+  expect(removeCover).not.toHaveBeenCalled()
+})

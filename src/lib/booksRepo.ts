@@ -1,3 +1,4 @@
+import { withStatus } from './dbError'
 import { COVERS_BUCKET, getSupabase } from './supabase'
 import type { Book, BookDraft, Edition, ReadPrecision } from './types'
 
@@ -83,47 +84,47 @@ export function fromRow(row: Row): Book {
   }
 }
 
-// Le funzioni qui sotto rilanciano l'errore di Supabase così com'è:
+// Le funzioni qui sotto rilanciano l'errore di Supabase con il suo stato HTTP:
 // a classificarlo per l'utente pensa errors.ts.
 
 export async function listBooks(): Promise<Book[]> {
-  const { data, error } = await getSupabase()
+  const { data, error, status } = await getSupabase()
     .from('books')
     .select('*')
     .order('read_date', { ascending: false })
     .order('created_at', { ascending: false })
-  if (error) throw error
+  if (error) throw withStatus(error, status)
   return (data ?? []).map(fromRow)
 }
 
 export async function getBook(id: string): Promise<Book | null> {
-  const { data, error } = await getSupabase().from('books').select('*').eq('id', id).maybeSingle()
-  if (error) throw error
+  const { data, error, status } = await getSupabase().from('books').select('*').eq('id', id).maybeSingle()
+  if (error) throw withStatus(error, status)
   return data ? fromRow(data) : null
 }
 
 export async function createBook(draft: BookDraft): Promise<Book> {
-  const { data, error } = await getSupabase().from('books').insert(toRow(draft)).select().single()
-  if (error) throw error
+  const { data, error, status } = await getSupabase().from('books').insert(toRow(draft)).select().single()
+  if (error) throw withStatus(error, status)
   return fromRow(data)
 }
 
 export async function updateBook(id: string, draft: BookDraft): Promise<Book> {
-  const { data, error } = await getSupabase()
+  const { data, error, status } = await getSupabase()
     .from('books')
     .update({ ...toRow(draft), updated_at: new Date().toISOString() })
     .eq('id', id)
     .select()
     .single()
-  if (error) throw error
+  if (error) throw withStatus(error, status)
   return fromRow(data)
 }
 
 export async function deleteBook(id: string): Promise<void> {
   const supabase = getSupabase()
   const book = await getBook(id)
-  const { error } = await supabase.from('books').delete().eq('id', id)
-  if (error) throw error
+  const { error, status } = await supabase.from('books').delete().eq('id', id)
+  if (error) throw withStatus(error, status)
   // La foto si toglie dopo: se questo passo fallisce resta un file orfano, non un libro rotto.
   if (book?.coverPath) await supabase.storage.from(COVERS_BUCKET).remove([book.coverPath])
 }

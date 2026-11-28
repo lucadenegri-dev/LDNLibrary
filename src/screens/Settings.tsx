@@ -93,8 +93,11 @@ export default function Settings() {
           <label className="field">
             <span>Chiave Google Books</span>
             <input
-              type={keyVisible ? 'text' : 'password'}
+              // Non un campo password: il telefono proporrebbe di salvarla al posto della password di accesso.
+              type="text"
+              className={keyVisible ? undefined : 'masked'}
               autoComplete="off"
+              autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
               value={key}

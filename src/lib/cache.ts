@@ -2,6 +2,10 @@ import type { Book } from './types'
 
 const KEY = 'libreria.books.v1'
 const OWNER_KEY = 'libreria.books.owner'
+const SIGNED_COVERS_KEY = 'libreria.covers.v1'
+
+/** Indirizzi firmati delle foto di copertina, per percorso, con la loro scadenza. */
+export type SignedCovers = Record<string, { url: string; expiresAt: number }>
 
 /** Copia dell'ultimo elenco caricato, da mostrare quando il database non risponde. */
 export function saveBooksCache(books: Book[]): void {
@@ -27,6 +31,33 @@ export function clearBooksCache(): void {
   try {
     localStorage.removeItem(KEY)
     localStorage.removeItem(OWNER_KEY)
+    localStorage.removeItem(SIGNED_COVERS_KEY)
+  } catch {
+    // come sopra
+  }
+}
+
+/** L'utente a cui appartiene la copia locale, cioè l'ultimo che è entrato su questo dispositivo. */
+export function cacheOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function loadSignedCovers(): SignedCovers {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SIGNED_COVERS_KEY) ?? '{}')
+    return typeof parsed === 'object' && parsed !== null ? (parsed as SignedCovers) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveSignedCovers(covers: SignedCovers): void {
+  try {
+    localStorage.setItem(SIGNED_COVERS_KEY, JSON.stringify(covers))
   } catch {
     // come sopra
   }

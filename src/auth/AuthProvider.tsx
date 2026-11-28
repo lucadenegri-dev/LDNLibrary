@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { claimBooksCache, clearBooksCache } from '../lib/cache'
-import { getSupabase } from '../lib/supabase'
+import { cacheOwner, claimBooksCache, clearBooksCache } from '../lib/cache'
+import { getSupabase, hasStoredSession } from '../lib/supabase'
 
 export type AuthStatus = 'loading' | 'signed-out' | 'signed-in'
 
@@ -20,18 +20,36 @@ export function useAuth(): AuthValue {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>('loading')
-  const [userId, setUserId] = useState<string | null>(null)
+  // Se il dispositivo ricorda un accesso si entra subito, senza aspettare la rete:
+  // senza connessione Supabase impiega una ventina di secondi prima di rispondere.
+  const [remembered] = useState(() => (hasStoredSession() ? cacheOwner() : null))
+  const [status, setStatus] = useState<AuthStatus>(remembered ? 'signed-in' : 'loading')
+  const [userId, setUserId] = useState<string | null>(remembered)
 
   useEffect(() => {
     const supabase = getSupabase()
     // onAuthStateChange comunica subito la sessione salvata (evento INITIAL_SESSION)
     // e poi ogni accesso, uscita o rinnovo.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      // Qui passano tutte le fini di sessione, non solo "Esci": scadenza, revoca, altro utente.
-      claimBooksCache(session?.user.id ?? null)
-      setUserId(session?.user.id ?? null)
-      setStatus(session ? 'signed-in' : 'signed-out')
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) {
+        // Entra un utente: se è diverso dal precedente la copia locale di quello si cancella.
+        claimBooksCache(session.user.id)
+        setUserId(session.user.id)
+        setStatus('signed-in')
+        return
+      }
+      const owner = cacheOwner()
+      if (event !== 'SIGNED_OUT' && owner && hasStoredSession()) {
+        // "Nessuna sessione" ma sul dispositivo c'è ancora: non si è riusciti a rinnovarla
+        // (rete assente). Non è un'uscita: si resta dentro, con l'elenco salvato in sola lettura.
+        setUserId(owner)
+        setStatus('signed-in')
+        return
+      }
+      // Sessione finita davvero (uscita, scadenza, revoca): la copia locale si cancella.
+      claimBooksCache(null)
+      setUserId(null)
+      setStatus('signed-out')
     })
     return () => data.subscription.unsubscribe()
   }, [])

@@ -96,7 +96,7 @@ grant select on public.keepalive to anon, authenticated;
 
 insert into storage.buckets (id, name, public)
 values ('covers', 'covers', false)
-on conflict (id) do nothing;
+on conflict (id) do update set public = false;
 
 drop policy if exists "covers: il proprietario legge" on storage.objects;
 create policy "covers: il proprietario legge" on storage.objects

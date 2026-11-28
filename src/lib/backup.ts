@@ -19,5 +19,6 @@ export function downloadBackup(books: Book[], now: Date = new Date()): void {
   document.body.append(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  // Rilasciato subito, l'indirizzo farebbe annullare lo scaricamento a Safari.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

@@ -241,3 +241,23 @@ describe('con una foto di copertina', () => {
     expect(screen.queryByRole('button', { name: 'Salva' })).not.toBeInTheDocument()
   })
 })
+
+test('ricerca lenta superata dall’inserimento a mano: il risultato in ritardo non sovrascrive la scheda', async () => {
+  let deliver: (editions: Edition[]) => void = () => {}
+  vi.mocked(searchByIsbn).mockReturnValue(new Promise((resolve) => (deliver = resolve)))
+  renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+  const user = await typeIsbn('9788845207051')
+  await user.click(screen.getByRole('button', { name: 'Inserisci a mano' }))
+  await user.type(screen.getByLabelText('Titolo'), 'Un altro libro')
+  deliver([rosa])
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(screen.getByLabelText('Titolo')).toHaveValue('Un altro libro')
+  await user.click(screen.getByRole('button', { name: 'Salva' }))
+  await waitFor(() => expect(createBook).toHaveBeenCalled())
+  expect(vi.mocked(createBook).mock.calls[0][0]).toMatchObject({
+    title: 'Un altro libro',
+    googleVolumeId: null,
+    coverUrl: null,
+    isbn: null,
+  })
+})

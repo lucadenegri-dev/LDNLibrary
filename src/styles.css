@@ -238,6 +238,11 @@ input:disabled {
   opacity: 0.6;
 }
 
+/* Nasconde il testo come un campo password, senza esserlo. */
+.masked {
+  -webkit-text-security: disc;
+}
+
 textarea {
   resize: vertical;
   line-height: 1.5;

@@ -1,4 +1,5 @@
 import { emptyDraft } from './booksRepo'
+import { clearBooksCache } from './cache'
 import { coverPathFor, coverSources, fitWithin, removeCover, uploadCover } from './covers'
 import type { Book } from './types'
 
@@ -48,7 +49,7 @@ test('la foto caricata ha la precedenza, con una sola richiesta per tutte', asyn
     book('c', { coverPath: 'u1/c.jpg' }),
   ])
   expect(createSignedUrls).toHaveBeenCalledTimes(1)
-  expect(createSignedUrls).toHaveBeenCalledWith(['u1/a.jpg', 'u1/c.jpg'], 3600)
+  expect(createSignedUrls).toHaveBeenCalledWith(['u1/a.jpg', 'u1/c.jpg'], 7 * 24 * 3600)
   expect(sources).toEqual({
     a: 'https://signed/a',
     b: 'https://books.google.com/b',
@@ -103,4 +104,55 @@ test('removeCover non fallisce mai: una foto orfana non deve bloccare l’utente
   remove.mockRejectedValue(new TypeError('Failed to fetch'))
   await expect(removeCover('u1/b1-1.jpg')).resolves.toBeUndefined()
   expect(remove).toHaveBeenCalledWith(['u1/b1-1.jpg'])
+})
+
+describe('riuso degli indirizzi firmati', () => {
+  const DAY = 24 * 3600 * 1000
+  const photo = [book('a', { coverPath: 'u1/a.jpg' })]
+  const signed = (path: string, url: string) => ({ data: [{ path, signedUrl: url }], error: null })
+
+  test('tra una visita e l’altra si riusa lo stesso indirizzo, così il browser non riscarica la foto', async () => {
+    createSignedUrls.mockResolvedValue(signed('u1/a.jpg', 'https://signed/a1'))
+    const first = await coverSources(photo, 1_000)
+    const second = await coverSources(photo, 1_000 + DAY)
+    expect(createSignedUrls).toHaveBeenCalledTimes(1)
+    expect(second).toEqual(first)
+    expect(second).toEqual({ a: 'https://signed/a1' })
+  })
+
+  test('vicino alla scadenza l’indirizzo si rinnova', async () => {
+    createSignedUrls
+      .mockResolvedValueOnce(signed('u1/a.jpg', 'https://signed/a1'))
+      .mockResolvedValueOnce(signed('u1/a.jpg', 'https://signed/a2'))
+    await coverSources(photo, 1_000)
+    const later = await coverSources(photo, 1_000 + 6.5 * DAY)
+    expect(createSignedUrls).toHaveBeenCalledTimes(2)
+    expect(later).toEqual({ a: 'https://signed/a2' })
+  })
+
+  test('si firmano solo le foto nuove', async () => {
+    createSignedUrls
+      .mockResolvedValueOnce(signed('u1/a.jpg', 'https://signed/a1'))
+      .mockResolvedValueOnce(signed('u1/n.jpg', 'https://signed/n1'))
+    await coverSources(photo, 1_000)
+    const both = await coverSources([...photo, book('n', { coverPath: 'u1/n.jpg' })], 2_000)
+    expect(createSignedUrls).toHaveBeenLastCalledWith(['u1/n.jpg'], 7 * 24 * 3600)
+    expect(both).toEqual({ a: 'https://signed/a1', n: 'https://signed/n1' })
+  })
+
+  test('senza rete valgono ancora gli indirizzi firmati in precedenza', async () => {
+    createSignedUrls.mockResolvedValueOnce(signed('u1/a.jpg', 'https://signed/a1'))
+    await coverSources(photo, 1_000)
+    createSignedUrls.mockRejectedValue(new TypeError('Failed to fetch'))
+    const offline = await coverSources([...photo, book('n', { coverPath: 'u1/n.jpg' })], 2_000)
+    expect(offline).toEqual({ a: 'https://signed/a1' })
+  })
+
+  test('alla fine della sessione gli indirizzi firmati spariscono con l’elenco', async () => {
+    createSignedUrls.mockResolvedValue(signed('u1/a.jpg', 'https://signed/a1'))
+    await coverSources(photo, 1_000)
+    clearBooksCache()
+    await coverSources(photo, 2_000)
+    expect(createSignedUrls).toHaveBeenCalledTimes(2)
+  })
 })

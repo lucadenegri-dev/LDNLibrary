@@ -1,7 +1,11 @@
+import { loadSignedCovers, saveSignedCovers } from './cache'
 import { COVERS_BUCKET, getSupabase } from './supabase'
 import type { Book } from './types'
 
-const SIGNED_URL_SECONDS = 3600
+// Gli indirizzi firmati durano una settimana e si riusano finché manca più di un giorno alla
+// scadenza: un indirizzo che non cambia permette al browser di non riscaricare la foto a ogni visita.
+const SIGNED_URL_SECONDS = 7 * 24 * 3600
+const RENEW_BEFORE_MS = 24 * 3600 * 1000
 
 /** Gli indirizzi disponibili subito: i link di Google Books. */
 export function directSources(books: Book[]): Record<string, string> {
@@ -15,26 +19,40 @@ export function directSources(books: Book[]): Record<string, string> {
  * sul link di Google Books; i libri senza copertina non compaiono nel risultato.
  * Le foto stanno in un contenitore privato: servono indirizzi firmati, chiesti tutti insieme.
  */
-export async function coverSources(books: Book[]): Promise<Record<string, string>> {
+export async function coverSources(books: Book[], now: number = Date.now()): Promise<Record<string, string>> {
   const sources = directSources(books)
-  const withPhoto = books.filter((book) => book.coverPath)
-  if (withPhoto.length === 0) return sources
+  const paths = [...new Set(books.flatMap((book) => (book.coverPath ? [book.coverPath] : [])))]
+  if (paths.length === 0) return sources
 
-  try {
-    const { data, error } = await getSupabase()
-      .storage.from(COVERS_BUCKET)
-      .createSignedUrls(
-        withPhoto.map((book) => book.coverPath as string),
-        SIGNED_URL_SECONDS,
-      )
-    if (error || !data) return sources
-    const byPath = new Map(data.map((entry) => [entry.path, entry.signedUrl]))
-    for (const book of withPhoto) {
-      const signed = byPath.get(book.coverPath as string)
-      if (signed) sources[book.id] = signed
+  const known = loadSignedCovers()
+  const toSign = paths.filter((path) => {
+    const entry = known[path]
+    return !entry || entry.expiresAt - now < RENEW_BEFORE_MS
+  })
+
+  if (toSign.length > 0) {
+    try {
+      const { data, error } = await getSupabase()
+        .storage.from(COVERS_BUCKET)
+        .createSignedUrls(toSign, SIGNED_URL_SECONDS)
+      if (!error && data) {
+        for (const entry of data) {
+          if (entry.path && entry.signedUrl) {
+            known[entry.path] = { url: entry.signedUrl, expiresAt: now + SIGNED_URL_SECONDS * 1000 }
+          }
+        }
+        // Gli indirizzi scaduti non servono più.
+        for (const path of Object.keys(known)) if (known[path].expiresAt <= now) delete known[path]
+        saveSignedCovers(known)
+      }
+    } catch {
+      // Senza rete o con il database in pausa valgono gli indirizzi già firmati e i link di Google Books.
     }
-  } catch {
-    // Senza rete o con il database in pausa restano i link di Google Books.
+  }
+
+  for (const book of books) {
+    const entry = book.coverPath ? known[book.coverPath] : undefined
+    if (entry && entry.expiresAt > now) sources[book.id] = entry.url
   }
   return sources
 }

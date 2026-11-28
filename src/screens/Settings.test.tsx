@@ -32,14 +32,21 @@ const keyField = () => screen.getByLabelText('Chiave Google Books')
 test('carica la chiave salvata, mascherata', async () => {
   renderScreen(<Settings />)
   await waitFor(() => expect(keyField()).toHaveValue('CHIAVE-ATTUALE'))
-  expect(keyField()).toHaveAttribute('type', 'password')
+  expect(keyField()).toHaveClass('masked')
+})
+
+test('il campo della chiave non è un campo password: il telefono non deve proporla al posto della password di accesso', async () => {
+  renderScreen(<Settings />)
+  await waitFor(() => expect(keyField()).toHaveValue('CHIAVE-ATTUALE'))
+  expect(keyField()).toHaveAttribute('type', 'text')
+  expect(keyField()).toHaveAttribute('autocomplete', 'off')
 })
 
 test('il bottone Mostra rende leggibile la chiave', async () => {
   renderScreen(<Settings />)
   await waitFor(() => expect(keyField()).toHaveValue('CHIAVE-ATTUALE'))
   await userEvent.click(screen.getByRole('button', { name: 'Mostra' }))
-  expect(keyField()).toHaveAttribute('type', 'text')
+  expect(keyField()).not.toHaveClass('masked')
   expect(screen.getByRole('button', { name: 'Nascondi' })).toBeInTheDocument()
 })
 
