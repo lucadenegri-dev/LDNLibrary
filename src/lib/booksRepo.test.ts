@@ -1,0 +1,142 @@
+import { draftFromEdition, emptyDraft, fromRow, toRow } from './booksRepo'
+import type { BookDraft, Edition } from './types'
+
+const draft: BookDraft = {
+  title: 'Il nome della rosa',
+  authors: 'Umberto Eco',
+  publisher: 'Bompiani',
+  publishedDate: '1989',
+  isbn: '9788845207051',
+  pageCount: 503,
+  language: 'it',
+  googleVolumeId: 'abc123',
+  description: 'Un’abbazia, sette morti.',
+  note: 'Letto in montagna.',
+  readDate: '2026-11-28',
+  readPrecision: 'day',
+  coverUrl: 'https://books.google.com/books/content?id=abc123',
+  coverPath: 'u1/b1.jpg',
+}
+
+const edition: Edition = {
+  googleVolumeId: 'abc123',
+  title: 'Il nome della rosa',
+  authors: 'Umberto Eco',
+  publisher: 'Bompiani',
+  publishedDate: '1989',
+  isbn: '9788845207051',
+  pageCount: 503,
+  language: 'it',
+  description: 'Un’abbazia, sette morti.',
+  coverUrl: 'https://books.google.com/books/content?id=abc123',
+}
+
+test('toRow usa i nomi delle colonne', () => {
+  expect(toRow(draft)).toEqual({
+    title: draft.title,
+    authors: draft.authors,
+    publisher: draft.publisher,
+    published_date: draft.publishedDate,
+    isbn: draft.isbn,
+    page_count: draft.pageCount,
+    language: draft.language,
+    google_volume_id: draft.googleVolumeId,
+    description: draft.description,
+    note: draft.note,
+    read_date: draft.readDate,
+    read_precision: draft.readPrecision,
+    cover_url: draft.coverUrl,
+    cover_path: draft.coverPath,
+  })
+})
+
+test('toRow non contiene id né user_id', () => {
+  const row = toRow({ ...draft, id: 'b1', userId: 'u1' } as BookDraft)
+  expect(row).not.toHaveProperty('id')
+  expect(row).not.toHaveProperty('user_id')
+  expect(row).not.toHaveProperty('userId')
+})
+
+test('fromRow ricostruisce il libro salvato', () => {
+  const row = {
+    ...toRow(draft),
+    id: 'b1',
+    user_id: 'u1',
+    created_at: '2026-11-28T10:00:00+00:00',
+    updated_at: '2026-11-28T11:00:00+00:00',
+  }
+  expect(fromRow(row)).toEqual({
+    ...draft,
+    id: 'b1',
+    createdAt: '2026-11-28T10:00:00+00:00',
+    updatedAt: '2026-11-28T11:00:00+00:00',
+  })
+})
+
+test('fromRow con colonne facoltative a null', () => {
+  const book = fromRow({
+    id: 'b2',
+    title: 'Solo titolo',
+    authors: '',
+    publisher: null,
+    published_date: null,
+    isbn: null,
+    page_count: null,
+    language: null,
+    google_volume_id: null,
+    description: '',
+    note: '',
+    read_date: '2008-01-01',
+    read_precision: 'year',
+    cover_url: null,
+    cover_path: null,
+    created_at: 'c',
+    updated_at: 'u',
+  })
+  expect(book).toMatchObject({
+    title: 'Solo titolo',
+    publisher: null,
+    pageCount: null,
+    readPrecision: 'year',
+    coverUrl: null,
+    coverPath: null,
+  })
+})
+
+test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
+  expect(draftFromEdition(edition, '2026-11-28')).toEqual({
+    title: edition.title,
+    authors: edition.authors,
+    publisher: edition.publisher,
+    publishedDate: edition.publishedDate,
+    isbn: edition.isbn,
+    pageCount: edition.pageCount,
+    language: edition.language,
+    googleVolumeId: edition.googleVolumeId,
+    description: edition.description,
+    note: '',
+    readDate: '2026-11-28',
+    readPrecision: 'day',
+    coverUrl: edition.coverUrl,
+    coverPath: null,
+  })
+})
+
+test('emptyDraft è una scheda vuota con la data di oggi', () => {
+  expect(emptyDraft('2026-11-28')).toEqual({
+    title: '',
+    authors: '',
+    publisher: null,
+    publishedDate: null,
+    isbn: null,
+    pageCount: null,
+    language: null,
+    googleVolumeId: null,
+    description: '',
+    note: '',
+    readDate: '2026-11-28',
+    readPrecision: 'day',
+    coverUrl: null,
+    coverPath: null,
+  })
+})
