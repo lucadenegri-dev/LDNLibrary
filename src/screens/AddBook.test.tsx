@@ -1,0 +1,201 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createBook, emptyDraft, listBooks } from '../lib/booksRepo'
+import { GoogleBooksError, searchByIsbn, searchByText } from '../lib/googleBooks'
+import { getGoogleBooksKey } from '../lib/settingsRepo'
+import type { Book, Edition } from '../lib/types'
+import { renderScreen } from '../test-utils'
+import AddBook from './AddBook'
+
+vi.mock('../lib/booksRepo', async (original) => ({
+  ...(await original<typeof import('../lib/booksRepo')>()),
+  listBooks: vi.fn(),
+  createBook: vi.fn(),
+}))
+vi.mock('../lib/googleBooks', async (original) => ({
+  ...(await original<typeof import('../lib/googleBooks')>()),
+  searchByIsbn: vi.fn(),
+  searchByText: vi.fn(),
+}))
+vi.mock('../lib/settingsRepo', () => ({ getGoogleBooksKey: vi.fn() }))
+vi.mock('../lib/readDate', async (original) => ({
+  ...(await original<typeof import('../lib/readDate')>()),
+  todayLocal: () => '2026-11-28',
+}))
+// Lettore finto: appena aperto "rileva" il codice impostato dal test.
+let scannedCode = ''
+vi.mock('../components/BarcodeScanner', () => ({
+  default: ({ onDetected }: { onDetected: (code: string) => void }) => (
+    <button onClick={() => onDetected(scannedCode)}>rileva</button>
+  ),
+}))
+
+const rosa: Edition = {
+  googleVolumeId: 'abc123',
+  title: 'Il nome della rosa',
+  authors: 'Umberto Eco',
+  publisher: 'Bompiani',
+  publishedDate: '1989',
+  isbn: '9788845207051',
+  pageCount: 503,
+  language: 'it',
+  description: 'Un’abbazia, sette morti.',
+  coverUrl: 'https://books.google.com/books/content?id=abc123',
+}
+const rosa2018: Edition = { ...rosa, googleVolumeId: 'def456', publishedDate: '2018', publisher: 'La nave di Teseo' }
+
+const saved = (patch: Partial<Book> = {}): Book => ({
+  ...emptyDraft('2026-11-28'),
+  id: 'b1',
+  createdAt: 'c',
+  updatedAt: 'u',
+  ...patch,
+})
+
+beforeEach(() => {
+  scannedCode = ''
+  vi.mocked(listBooks).mockResolvedValue([])
+  vi.mocked(getGoogleBooksKey).mockResolvedValue('KEY')
+  vi.mocked(searchByIsbn).mockResolvedValue([rosa])
+  vi.mocked(searchByText).mockResolvedValue([rosa, rosa2018])
+  vi.mocked(createBook).mockImplementation(async (draft) => saved(draft))
+})
+
+async function typeIsbn(value: string) {
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('ISBN'), value)
+  await user.click(screen.getByRole('button', { name: 'Cerca ISBN' }))
+  return user
+}
+
+test('ISBN con trattini: cerca il 13 pulito e apre la scheda compilata', async () => {
+  renderScreen(<AddBook />)
+  await typeIsbn('978-88-452-0705-1')
+  expect(await screen.findByLabelText('Titolo')).toHaveValue('Il nome della rosa')
+  expect(searchByIsbn).toHaveBeenCalledWith('9788845207051', 'KEY')
+  expect(screen.getByLabelText('Descrizione')).toHaveValue('Un’abbazia, sette morti.')
+})
+
+test('ISBN non valido: messaggio, nessuna ricerca', async () => {
+  renderScreen(<AddBook />)
+  await typeIsbn('9788845207052')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Questo non sembra un ISBN valido. Controlla le cifre.',
+  )
+  expect(searchByIsbn).not.toHaveBeenCalled()
+})
+
+test('codice a barre non di un libro: messaggio, nessuna ricerca', async () => {
+  scannedCode = '8001120000002'
+  renderScreen(<AddBook />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Inquadra il codice a barre' }))
+  await user.click(screen.getByRole('button', { name: 'rileva' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Questo codice a barre non è di un libro. Cerca quello che inizia con 978 o 979.',
+  )
+  expect(searchByIsbn).not.toHaveBeenCalled()
+})
+
+test('codice a barre di un libro: chiude il lettore e apre la scheda compilata', async () => {
+  scannedCode = '9788845207051'
+  renderScreen(<AddBook />)
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Inquadra il codice a barre' }))
+  await user.click(screen.getByRole('button', { name: 'rileva' }))
+  expect(await screen.findByLabelText('Titolo')).toHaveValue('Il nome della rosa')
+  expect(screen.queryByRole('button', { name: 'rileva' })).not.toBeInTheDocument()
+})
+
+test('nessun risultato: propone ricerca per titolo e inserimento a mano con ISBN già scritto', async () => {
+  vi.mocked(searchByIsbn).mockResolvedValue([])
+  renderScreen(<AddBook />)
+  const user = await typeIsbn('9788845207051')
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Nessuna edizione trovata per questo ISBN.',
+  )
+  expect(screen.getByRole('button', { name: 'Cerca per titolo' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Inserisci a mano con questo ISBN' }))
+  expect(screen.getByLabelText('Titolo')).toHaveValue('')
+  expect(screen.getByLabelText('ISBN')).toHaveValue('9788845207051')
+})
+
+test('più edizioni: si sceglie dall’elenco', async () => {
+  renderScreen(<AddBook />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Titolo del libro'), 'nome della rosa')
+  await user.type(screen.getByLabelText('Autore (facoltativo)'), 'eco')
+  await user.click(screen.getByRole('button', { name: 'Cerca edizioni' }))
+  expect(searchByText).toHaveBeenCalledWith('nome della rosa', 'eco', 'KEY')
+  await user.click(await screen.findByRole('button', { name: /La nave di Teseo, 2018/ }))
+  expect(screen.getByLabelText('Editore')).toHaveValue('La nave di Teseo')
+})
+
+test('ricerca per titolo senza risultati lo dice', async () => {
+  vi.mocked(searchByText).mockResolvedValue([])
+  renderScreen(<AddBook />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Titolo del libro'), 'zzzz')
+  await user.click(screen.getByRole('button', { name: 'Cerca edizioni' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nessuna edizione trovata.')
+})
+
+test('libro già presente: avviso ma si può salvare', async () => {
+  vi.mocked(listBooks).mockResolvedValue([saved({ id: 'vecchio', isbn: '9788845207051' })])
+  renderScreen(<AddBook />)
+  const user = await typeIsbn('9788845207051')
+  expect(await screen.findByText('Questo libro è già nella tua libreria.')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Salva' }))
+  await waitFor(() => expect(createBook).toHaveBeenCalled())
+})
+
+test.each([
+  ['no-key', 'Manca la chiave di Google Books. Inseriscila nelle Impostazioni.'],
+  ['bad-key', 'La chiave di Google Books non è valida. Controllala nelle Impostazioni.'],
+  ['quota', 'Hai raggiunto il limite giornaliero di Google Books. Riprova domani o inserisci il libro a mano.'],
+  ['network', 'Non riesco a contattare Google Books. Riprova o inserisci il libro a mano.'],
+  ['other', 'Non riesco a contattare Google Books. Riprova o inserisci il libro a mano.'],
+] as const)('errore %s mostra il suo messaggio e lascia l’inserimento a mano', async (kind, message) => {
+  vi.mocked(searchByIsbn).mockRejectedValue(new GoogleBooksError(kind))
+  renderScreen(<AddBook />)
+  await typeIsbn('9788845207051')
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(screen.getByRole('button', { name: 'Inserisci a mano' })).toBeInTheDocument()
+})
+
+test('se la chiave non si riesce a leggere dal database lo dice', async () => {
+  vi.mocked(getGoogleBooksKey).mockRejectedValue(new TypeError('Failed to fetch'))
+  renderScreen(<AddBook />)
+  await typeIsbn('9788845207051')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Non riesco a raggiungere il database.')
+})
+
+test('inserimento a mano: scheda vuota con la data di oggi', async () => {
+  renderScreen(<AddBook />)
+  await userEvent.click(screen.getByRole('button', { name: 'Inserisci a mano' }))
+  expect(screen.getByLabelText('Titolo')).toHaveValue('')
+  expect(screen.getByLabelText('Giorno')).toHaveValue('2026-11-28')
+})
+
+test('salvataggio: createBook riceve dati, data e nota, poi si torna alla Libreria', async () => {
+  renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+  const user = await typeIsbn('9788845207051')
+  await user.type(await screen.findByLabelText('La mia nota'), 'Letto in montagna.')
+  await user.click(screen.getByRole('button', { name: 'Salva' }))
+  await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/'))
+  expect(createBook).toHaveBeenCalledWith({
+    ...emptyDraft('2026-11-28'),
+    title: 'Il nome della rosa',
+    authors: 'Umberto Eco',
+    publisher: 'Bompiani',
+    publishedDate: '1989',
+    isbn: '9788845207051',
+    pageCount: 503,
+    language: 'it',
+    googleVolumeId: 'abc123',
+    description: 'Un’abbazia, sette morti.',
+    note: 'Letto in montagna.',
+    coverUrl: 'https://books.google.com/books/content?id=abc123',
+  })
+  expect(screen.getByTestId('location').textContent).toBe('/')
+})
