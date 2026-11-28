@@ -29,3 +29,12 @@ test('se arriva un nuovo indirizzo riprova a mostrare l’immagine', () => {
   rerender(<Cover src="https://example.com/buona.jpg" title="T" authors="A" />)
   expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/buona.jpg')
 })
+
+test('il riquadro senza copertina ha una tinta stabile, scelta dal titolo', () => {
+  const first = render(<Cover src={null} title="Lessico famigliare" authors="" />)
+  const tint = first.container.querySelector('.cover-missing')?.getAttribute('data-tint')
+  expect(tint).toMatch(/^[0-4]$/)
+  first.unmount()
+  const again = render(<Cover src={null} title="Lessico famigliare" authors="" />)
+  expect(again.container.querySelector('.cover-missing')).toHaveAttribute('data-tint', tint!)
+})

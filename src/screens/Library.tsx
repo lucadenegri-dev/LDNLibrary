@@ -89,7 +89,12 @@ export default function Library() {
 
       {groups.map((group) => (
         <section key={group.year} className="year" aria-labelledby={`anno-${group.year}`}>
-          <h2 id={`anno-${group.year}`}>{group.year}</h2>
+          <div className="year-head">
+            <h2 id={`anno-${group.year}`}>{group.year}</h2>
+            <span className="year-count">
+              {group.books.length === 1 ? '1 libro' : `${group.books.length} libri`}
+            </span>
+          </div>
           <ul className="grid">
             {group.books.map((book) => (
               <li key={book.id}>

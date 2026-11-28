@@ -1,0 +1,53 @@
+# Libreria
+
+Un diario di lettura personale: per ogni libro la copertina dell'edizione letta, quando è stato
+letto, una descrizione e una nota. Si usa soprattutto dal telefono, inquadrando il codice a barre
+sul retro del libro.
+
+I dati stanno in un progetto Supabase personale; le edizioni e le copertine arrivano da Google
+Books. Il progetto completo è in `docs/superpowers/specs/2026-11-28-libreria-design.md`.
+
+## Preparazione (una volta sola)
+
+### 1. Supabase
+
+1. Crea un progetto gratuito su [supabase.com](https://supabase.com).
+2. Apri **SQL Editor**, incolla il contenuto di `supabase/schema.sql` ed eseguilo.
+3. In **Authentication → Users** scegli **Add user**, inserisci email e password e spunta la
+   conferma automatica. È l'utente con cui entrerai nell'app.
+4. In **Authentication → Sign In / Providers** disattiva le nuove registrazioni.
+5. Copia `.env.example` in `.env.local` e inserisci indirizzo del progetto e chiave pubblica
+   (**Project Settings → API**). Sono valori pubblici; `.env.local` non finisce in git.
+
+### 2. Google Books
+
+1. Nella [console Google Cloud](https://console.cloud.google.com/apis/library/books.googleapis.com)
+   abilita la **Books API** e crea una **chiave API**, limitandola alla sola Books API.
+2. Avvia l'app, entra, apri **Impostazioni** e incolla la chiave. Resta salvata nel tuo account
+   Supabase, non nel codice.
+
+## Comandi
+
+```bash
+npm install        # la prima volta
+npm run dev        # avvia l'app su http://localhost:5173
+npm test           # test automatici
+npm run typecheck  # controllo dei tipi
+npm run build      # prepara il sito in dist/
+```
+
+La fotocamera funziona su `localhost` e sui siti https: per usarla dal telefono l'app va
+pubblicata.
+
+## Da sapere
+
+- **Pausa di Supabase.** Sul piano gratuito il progetto va in pausa dopo circa una settimana senza
+  attività. L'app lo segnala e mostra l'ultimo elenco salvato, in sola lettura. Si riattiva dal
+  pannello Supabase. Il richiamo automatico che lo tiene sveglio si configura con la pubblicazione.
+- **Copertine.** Quelle di Google Books sono salvate come link. Se una manca o non è quella giusta,
+  "Cambia copertina" nella scheda permette di fotografarla.
+- **Backup.** Impostazioni → Esporta backup scarica un file con dati, descrizioni e note. Non
+  contiene le foto caricate.
+- **Lettore di codici a barre.** `zxing-wasm` è fissato alla versione richiesta da
+  `barcode-detector`: se aggiorni l'uno, riallinea l'altro.
+- **Icone.** Si rigenerano con `python3 scripts/make-icons.py` (richiede Pillow).

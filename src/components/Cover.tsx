@@ -8,7 +8,16 @@ type Props = {
   loading?: 'eager' | 'lazy'
 }
 
-/** La copertina di un libro; se manca o non si carica, un riquadro con titolo e autore. */
+const TINTS = 5
+
+/** Una tinta tra le cinque disponibili, sempre la stessa per lo stesso titolo. */
+function tintFor(title: string): number {
+  let hash = 0
+  for (const char of title) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 9973
+  return hash % TINTS
+}
+
+/** La copertina di un libro; se manca o non si carica, un riquadro colorato con titolo e autore. */
 export default function Cover({ src, title, authors, loading = 'lazy' }: Props) {
   const [failed, setFailed] = useState(false)
 
@@ -17,7 +26,7 @@ export default function Cover({ src, title, authors, loading = 'lazy' }: Props) 
 
   if (!src || failed) {
     return (
-      <div className="cover cover-missing">
+      <div className="cover cover-missing" data-tint={tintFor(title)}>
         <span className="cover-title">{title}</span>
         {authors && <span className="cover-authors">{authors}</span>}
       </div>

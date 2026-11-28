@@ -2,13 +2,16 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dev",
+      "name": "libreria",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "run",
-        "dev"
-      ],
+      "runtimeArgs": ["run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "anteprima-dati-finti",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--config", ".superpowers/preview/vite.config.ts"],
+      "port": 5199
     }
   ]
 }

@@ -103,3 +103,15 @@ test('se il database non risponde e non c’è copia locale mostra solo l’avvi
   expect(await screen.findByRole('status')).toHaveTextContent('Non riesco a raggiungere il database.')
   expect(screen.queryByText(/Ancora nessun libro/)).not.toBeInTheDocument()
 })
+
+test('accanto a ogni anno dice quanti libri contiene', async () => {
+  mockedList.mockResolvedValue([
+    classici,
+    rosa,
+    book('b3', { title: 'Lessico famigliare', readDate: '2026-02-01' }),
+  ])
+  renderScreen(<Library />)
+  await screen.findByRole('link', { name: /Il nome della rosa/ })
+  expect(within(screen.getByRole('region', { name: '2026' })).getByText('2 libri')).toBeInTheDocument()
+  expect(within(screen.getByRole('region', { name: '2025' })).getByText('1 libro')).toBeInTheDocument()
+})
