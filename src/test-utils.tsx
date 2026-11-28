@@ -15,7 +15,7 @@ export function fakeAuth(patch: Partial<AuthValue> = {}): AuthValue {
 
 function LocationProbe() {
   const location = useLocation()
-  return <output data-testid="location">{location.pathname}</output>
+  return <span data-testid="location">{location.pathname}</span>
 }
 
 /** Monta una schermata dentro accesso e percorsi finti. `path` è il modello del percorso, `route` l'indirizzo aperto. */

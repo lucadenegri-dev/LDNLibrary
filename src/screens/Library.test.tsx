@@ -1,0 +1,105 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { emptyDraft, listBooks } from '../lib/booksRepo'
+import { loadBooksCache, saveBooksCache } from '../lib/cache'
+import type { Book } from '../lib/types'
+import { renderScreen } from '../test-utils'
+import Library from './Library'
+
+vi.mock('../lib/booksRepo', async (original) => ({
+  ...(await original<typeof import('../lib/booksRepo')>()),
+  listBooks: vi.fn(),
+}))
+
+const book = (id: string, patch: Partial<Book>): Book => ({
+  ...emptyDraft('2026-01-01'),
+  id,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
+  ...patch,
+})
+
+const rosa = book('b1', { title: 'Il nome della rosa', authors: 'Umberto Eco', readDate: '2026-11-28' })
+const classici = book('b2', {
+  title: 'Perché leggere i classici',
+  authors: 'Italo Calvino',
+  readDate: '2025-03-01',
+})
+
+const mockedList = vi.mocked(listBooks)
+
+test('raggruppa per anno con il più recente in alto', async () => {
+  mockedList.mockResolvedValue([classici, rosa])
+  renderScreen(<Library />)
+  await screen.findByRole('link', { name: /Il nome della rosa/ })
+  const years = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+  expect(years).toEqual(['2026', '2025'])
+  const section2026 = screen.getByRole('region', { name: '2026' })
+  expect(within(section2026).getByRole('link', { name: /Il nome della rosa/ })).toBeInTheDocument()
+  expect(within(section2026).queryByRole('link', { name: /classici/ })).not.toBeInTheDocument()
+})
+
+test('ogni copertina porta alla scheda del libro', async () => {
+  mockedList.mockResolvedValue([rosa])
+  renderScreen(<Library />)
+  const link = await screen.findByRole('link', { name: 'Il nome della rosa, Umberto Eco' })
+  expect(link).toHaveAttribute('href', '/libro/b1')
+})
+
+test('la ricerca filtra per titolo e autore', async () => {
+  mockedList.mockResolvedValue([classici, rosa])
+  renderScreen(<Library />)
+  await screen.findByRole('link', { name: /Il nome della rosa/ })
+  await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca per titolo o autore' }), 'calvino')
+  expect(screen.queryByRole('link', { name: /Il nome della rosa/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /classici/ })).toBeInTheDocument()
+})
+
+test('ricerca senza risultati lo dice', async () => {
+  mockedList.mockResolvedValue([rosa])
+  renderScreen(<Library />)
+  await screen.findByRole('link', { name: /Il nome della rosa/ })
+  await userEvent.type(screen.getByRole('searchbox'), 'zzz')
+  expect(screen.getByText('Nessun libro corrisponde alla ricerca.')).toBeInTheDocument()
+})
+
+test('senza libri mostra l’invito ad aggiungere il primo', async () => {
+  mockedList.mockResolvedValue([])
+  renderScreen(<Library />)
+  expect(
+    await screen.findByText('Ancora nessun libro. Tocca + per aggiungere il primo.'),
+  ).toBeInTheDocument()
+})
+
+test('il bottone + porta all’aggiunta', async () => {
+  mockedList.mockResolvedValue([])
+  renderScreen(<Library />)
+  expect(await screen.findByRole('link', { name: 'Aggiungi un libro' })).toHaveAttribute(
+    'href',
+    '/aggiungi',
+  )
+})
+
+test('a caricamento riuscito aggiorna la copia locale', async () => {
+  mockedList.mockResolvedValue([rosa])
+  renderScreen(<Library />)
+  await screen.findByRole('link', { name: /Il nome della rosa/ })
+  expect(loadBooksCache()).toEqual([rosa])
+})
+
+test('se il database non risponde mostra l’elenco salvato, l’avviso e disattiva l’aggiunta', async () => {
+  saveBooksCache([rosa])
+  mockedList.mockRejectedValue(new TypeError('Failed to fetch'))
+  renderScreen(<Library />)
+  expect(await screen.findByRole('status')).toHaveTextContent('Non riesco a raggiungere il database.')
+  expect(screen.getByRole('link', { name: /Il nome della rosa/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Aggiungi un libro' })).toBeDisabled()
+  expect(screen.queryByRole('link', { name: 'Aggiungi un libro' })).not.toBeInTheDocument()
+})
+
+test('se il database non risponde e non c’è copia locale mostra solo l’avviso', async () => {
+  mockedList.mockRejectedValue(new TypeError('Failed to fetch'))
+  renderScreen(<Library />)
+  expect(await screen.findByRole('status')).toHaveTextContent('Non riesco a raggiungere il database.')
+  expect(screen.queryByText(/Ancora nessun libro/)).not.toBeInTheDocument()
+})
