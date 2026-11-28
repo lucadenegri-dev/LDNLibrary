@@ -1,0 +1,153 @@
+import full from './fixtures/volume-full.json'
+import minimal from './fixtures/volume-minimal.json'
+import { GoogleBooksError, mapVolume, searchByIsbn, searchByText } from './googleBooks'
+
+const okJson = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+const failing = (status: number) =>
+  vi.fn().mockResolvedValue(new Response('{"error":{}}', { status })) as unknown as typeof fetch
+const withVolumeInfo = (patch: Record<string, unknown>) => ({
+  ...full,
+  volumeInfo: { ...full.volumeInfo, ...patch },
+})
+const queryOf = (fetchFn: ReturnType<typeof vi.fn>, call = 0) =>
+  new URL(String(fetchFn.mock.calls[call][0]))
+
+test('volume completo', () => {
+  expect(mapVolume(full)).toEqual({
+    googleVolumeId: 'abc123',
+    title: 'Il nome della rosa',
+    authors: 'Umberto Eco',
+    publisher: 'Bompiani',
+    publishedDate: '1989',
+    isbn: '9788845207051',
+    pageCount: 503,
+    language: 'it',
+    description: "Ultima settimana del novembre 1327.\nUn'abbazia.\nSette morti.",
+    coverUrl:
+      'https://books.google.com/books/content?id=abc123&printsec=frontcover&img=1&zoom=1&source=gbs_api',
+  })
+})
+
+test('volume con campi mancanti non dà errore', () => {
+  expect(mapVolume(minimal)).toEqual({
+    googleVolumeId: 'min1',
+    title: 'Senza niente',
+    authors: '',
+    publisher: null,
+    publishedDate: null,
+    isbn: null,
+    pageCount: null,
+    language: null,
+    description: '',
+    coverUrl: null,
+  })
+})
+
+test('elemento del tutto vuoto non dà errore', () => {
+  expect(mapVolume({})).toMatchObject({ googleVolumeId: '', title: '', authors: '', coverUrl: null })
+  expect(mapVolume(null)).toMatchObject({ googleVolumeId: '', title: '' })
+})
+
+test('più autori uniti da virgola', () => {
+  expect(mapVolume(withVolumeInfo({ authors: ['A', 'B'] })).authors).toBe('A, B')
+})
+
+test('solo ISBN_10 viene convertito a 13', () => {
+  const item = withVolumeInfo({
+    industryIdentifiers: [{ type: 'ISBN_10', identifier: '8845207056' }],
+  })
+  expect(mapVolume(item).isbn).toBe('9788845207051')
+})
+
+test('identificatore che non è un ISBN viene ignorato', () => {
+  const item = withVolumeInfo({
+    industryIdentifiers: [{ type: 'OTHER', identifier: 'UOM:39015012345678' }],
+  })
+  expect(mapVolume(item).isbn).toBeNull()
+})
+
+test('senza thumbnail usa smallThumbnail, sempre in https e senza edge=curl', () => {
+  const item = withVolumeInfo({
+    imageLinks: { smallThumbnail: 'http://books.google.com/books/content?id=x&edge=curl&zoom=5' },
+  })
+  expect(mapVolume(item).coverUrl).toBe('https://books.google.com/books/content?id=x&zoom=5')
+})
+
+test('descrizione in testo semplice resta com’è', () => {
+  expect(mapVolume(withVolumeInfo({ description: 'Riga uno.\nRiga due & basta.' })).description).toBe(
+    'Riga uno.\nRiga due & basta.',
+  )
+})
+
+test('ricerca per ISBN: indirizzo richiesto', async () => {
+  const fetchFn = vi.fn().mockResolvedValue(okJson({ totalItems: 1, items: [full] }))
+  const out = await searchByIsbn('9788845207051', 'KEY', fetchFn as unknown as typeof fetch)
+  const url = queryOf(fetchFn)
+  expect(url.origin + url.pathname).toBe('https://www.googleapis.com/books/v1/volumes')
+  expect(url.searchParams.get('q')).toBe('isbn:9788845207051')
+  expect(url.searchParams.get('key')).toBe('KEY')
+  expect(out).toHaveLength(1)
+  expect(out[0].title).toBe('Il nome della rosa')
+})
+
+test('ISBN-13 senza risultati: riprova con ISBN-10', async () => {
+  const fetchFn = vi
+    .fn()
+    .mockResolvedValueOnce(okJson({ totalItems: 0 }))
+    .mockResolvedValueOnce(okJson({ totalItems: 1, items: [full] }))
+  const out = await searchByIsbn('9788845207051', 'KEY', fetchFn as unknown as typeof fetch)
+  expect(fetchFn).toHaveBeenCalledTimes(2)
+  expect(queryOf(fetchFn, 1).searchParams.get('q')).toBe('isbn:8845207056')
+  expect(out).toHaveLength(1)
+})
+
+test('nessun risultato: elenco vuoto, non errore', async () => {
+  const fetchFn = vi.fn().mockImplementation(async () => okJson({ totalItems: 0 }))
+  await expect(
+    searchByIsbn('9788845207051', 'KEY', fetchFn as unknown as typeof fetch),
+  ).resolves.toEqual([])
+})
+
+test('ISBN 979 senza risultati: una sola chiamata', async () => {
+  const fetchFn = vi.fn().mockImplementation(async () => okJson({ totalItems: 0 }))
+  await searchByIsbn('9791280000002', 'KEY', fetchFn as unknown as typeof fetch)
+  expect(fetchFn).toHaveBeenCalledTimes(1)
+})
+
+test('ricerca per testo: autore facoltativo', async () => {
+  const fetchFn = vi.fn().mockImplementation(async () => okJson({ totalItems: 0 }))
+  await searchByText('rosa', 'eco', 'KEY', fetchFn as unknown as typeof fetch)
+  await searchByText(' rosa ', '  ', 'KEY', fetchFn as unknown as typeof fetch)
+  const first = queryOf(fetchFn, 0).searchParams
+  expect(first.get('q')).toBe('intitle:rosa inauthor:eco')
+  expect(String(fetchFn.mock.calls[0][0])).toContain('q=intitle%3Arosa+inauthor%3Aeco')
+  expect(first.get('printType')).toBe('books')
+  expect(first.get('maxResults')).toBe('20')
+  expect(queryOf(fetchFn, 1).searchParams.get('q')).toBe('intitle:rosa')
+})
+
+test.each([
+  [400, 'bad-key'],
+  [403, 'bad-key'],
+  [429, 'quota'],
+  [500, 'other'],
+])('risposta %i → errore %s', async (status, kind) => {
+  const promise = searchByIsbn('9788845207051', 'KEY', failing(status))
+  await expect(promise).rejects.toBeInstanceOf(GoogleBooksError)
+  await expect(promise).rejects.toMatchObject({ kind })
+})
+
+test('chiave vuota: errore no-key senza chiamare la rete', async () => {
+  const fetchFn = vi.fn()
+  await expect(
+    searchByIsbn('9788845207051', '  ', fetchFn as unknown as typeof fetch),
+  ).rejects.toMatchObject({ kind: 'no-key' })
+  expect(fetchFn).not.toHaveBeenCalled()
+})
+
+test('rete assente: errore network', async () => {
+  const fetchFn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+  await expect(
+    searchByIsbn('9788845207051', 'KEY', fetchFn as unknown as typeof fetch),
+  ).rejects.toMatchObject({ kind: 'network' })
+})
