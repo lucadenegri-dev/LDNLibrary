@@ -1,7 +1,8 @@
 # Libreria
 
 Un diario di lettura personale: per ogni libro la copertina dell'edizione letta, quando è stato
-letto, una descrizione e una nota. Si usa soprattutto dal telefono, inquadrando il codice a barre
+letto, una descrizione e una nota. Accanto ai libri letti c'è una wishlist dei libri da leggere,
+con prezzo e dove comprarli. Si usa soprattutto dal telefono, inquadrando il codice a barre
 sul retro del libro.
 
 I dati stanno in un progetto Supabase personale; le edizioni e le copertine arrivano da Google
@@ -25,6 +26,13 @@ Books. Il progetto completo è in `docs/superpowers/specs/2026-11-28-libreria-de
    abilita la **Books API** e crea una **chiave API**, limitandola alla sola Books API.
 2. Avvia l'app, entra, apri **Impostazioni** e incolla la chiave. Resta salvata nel tuo account
    Supabase, non nel codice.
+
+### Aggiornamenti del database
+
+`supabase/schema.sql` si può rieseguire per intero in qualsiasi momento: aggiunge solo ciò che
+manca. Quando una versione nuova dell'app introduce colonne nuove, lo script va rieseguito
+**prima** di pubblicarla, altrimenti i salvataggi falliscono. La versione precedente dell'app
+continua a funzionare anche con il database già aggiornato.
 
 ## Comandi
 

@@ -362,3 +362,49 @@ describe('aggiunta alla wishlist', () => {
     expect(screen.getByRole('link', { name: 'Annulla' })).toHaveAttribute('href', '/?lista=wishlist')
   })
 })
+
+describe('scelta di un’edizione mentre arrivano i dati completi', () => {
+  const pickFirst = async () => {
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Titolo del libro'), 'nome della rosa')
+    await user.click(screen.getByRole('button', { name: 'Cerca edizioni' }))
+    await user.click(await screen.findByRole('button', { name: /Il nome della rosa, Bompiani, 1989/ }))
+    return user
+  }
+
+  test('se nel frattempo si torna indietro, i dati in ritardo non aprono la scheda', async () => {
+    let deliver: (edition: Edition) => void = () => {}
+    vi.mocked(completeEdition).mockReturnValue(new Promise((resolve) => (deliver = resolve)))
+    renderScreen(<AddBook />)
+    const user = await pickFirst()
+    await user.click(screen.getByRole('button', { name: 'Indietro' }))
+    await user.click(screen.getByRole('button', { name: 'Inserisci a mano' }))
+    await user.type(screen.getByLabelText('Titolo'), 'Un altro libro')
+    deliver(rosa)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByLabelText('Titolo')).toHaveValue('Un altro libro')
+    // I campi visibili non cambierebbero comunque: il danno sarebbe nei dati nascosti
+    // (copertina e identificativo di un altro libro), quindi si controlla ciò che viene salvato.
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(createBook).toHaveBeenCalled())
+    expect(vi.mocked(createBook).mock.calls[0][0]).toMatchObject({
+      title: 'Un altro libro',
+      googleVolumeId: null,
+      coverUrl: null,
+      publisher: null,
+    })
+  })
+
+  test('se la chiave non si riesce a leggere, la scheda si apre con i dati della ricerca', async () => {
+    renderScreen(<AddBook />)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Titolo del libro'), 'nome della rosa')
+    await user.click(screen.getByRole('button', { name: 'Cerca edizioni' }))
+    const choice = await screen.findByRole('button', { name: /Il nome della rosa, Bompiani, 1989/ })
+    vi.mocked(getGoogleBooksKey).mockRejectedValue(new TypeError('Failed to fetch'))
+    await user.click(choice)
+    expect(await screen.findByLabelText('Titolo')).toHaveValue('Il nome della rosa')
+    expect(screen.getByLabelText('Editore')).toHaveValue('Bompiani')
+    expect(completeEdition).not.toHaveBeenCalled()
+  })
+})
