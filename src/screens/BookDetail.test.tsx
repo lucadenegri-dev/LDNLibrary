@@ -333,3 +333,10 @@ describe('libro in wishlist', () => {
     expect(screen.getByRole('link', { name: 'Libreria' })).toHaveAttribute('href', '/')
   })
 })
+
+test('collana e traduzione compaiono tra i dati del libro', async () => {
+  open({ ...rosa, series: 'Piccola Biblioteca, 12', translator: 'Traduttore Esempio' })
+  await screen.findByRole('heading', { name: 'Il nome della rosa' })
+  expect(screen.getByText('Collana').nextElementSibling).toHaveTextContent('Piccola Biblioteca, 12')
+  expect(screen.getByText('Traduzione').nextElementSibling).toHaveTextContent('Traduttore Esempio')
+})

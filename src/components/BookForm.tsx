@@ -24,6 +24,8 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
   const [subtitle, setSubtitle] = useState(initial.subtitle ?? '')
   const [categories, setCategories] = useState(initial.categories ?? '')
   const [dimensions, setDimensions] = useState(initial.dimensions ?? '')
+  const [series, setSeries] = useState(initial.series ?? '')
+  const [translator, setTranslator] = useState(initial.translator ?? '')
   const [authors, setAuthors] = useState(initial.authors)
   const [publisher, setPublisher] = useState(initial.publisher ?? '')
   const [publishedDate, setPublishedDate] = useState(initial.publishedDate ?? '')
@@ -79,6 +81,8 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
       subtitle: orNull(subtitle),
       categories: orNull(categories),
       dimensions: orNull(dimensions),
+      series: orNull(series),
+      translator: orNull(translator),
       authors: authors.trim(),
       publisher: orNull(publisher),
       publishedDate: orNull(publishedDate),
@@ -212,8 +216,16 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
             <input type="text" value={authors} onChange={(e) => setAuthors(e.target.value)} />
           </label>
           <label className="field">
+            <span>Traduzione</span>
+            <input type="text" value={translator} onChange={(e) => setTranslator(e.target.value)} />
+          </label>
+          <label className="field">
             <span>Editore</span>
             <input type="text" value={publisher} onChange={(e) => setPublisher(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Collana</span>
+            <input type="text" value={series} onChange={(e) => setSeries(e.target.value)} />
           </label>
           <label className="field">
             <span>Anno di pubblicazione</span>

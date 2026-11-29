@@ -27,6 +27,22 @@ Books. Il progetto completo è in `docs/superpowers/specs/2026-11-28-libreria-de
 2. Avvia l'app, entra, apri **Impostazioni** e incolla la chiave. Resta salvata nel tuo account
    Supabase, non nel codice.
 
+### 3. Lettura dalla pagina dell'editore (facoltativa)
+
+Per i libri Adelphi, e per qualsiasi pagina di libro incollata a mano, l'app può leggere i dati
+direttamente dal sito dell'editore: titolo, sinossi completa, collana, traduzione, prezzo e una
+copertina grande. Un sito nel browser non può leggere le pagine di un altro sito, quindi serve una
+piccola funzione su Supabase che fa da tramite.
+
+1. Nel pannello Supabase apri **Edge Functions** e scegli **Deploy a new function → Via Editor**.
+2. Nome della funzione: `book-page`.
+3. Incolla il contenuto di `supabase/functions/book-page/index.ts` e premi **Deploy**.
+
+In alternativa, con la CLI di Supabase: `supabase functions deploy book-page`.
+
+La funzione risponde solo a chi ha fatto l'accesso all'app e solo per pagine web pubbliche in
+`https`. Senza di essa l'app funziona lo stesso, usando il solo Google Books.
+
 ### Aggiornamenti del database
 
 `supabase/schema.sql` si può rieseguire per intero in qualsiasi momento: aggiunge solo ciò che

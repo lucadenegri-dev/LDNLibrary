@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { createBook, emptyDraft, listBooks, updateBook } from '../lib/booksRepo'
 import { uploadCover } from '../lib/covers'
 import { completeEdition, GoogleBooksError, searchByIsbn, searchByText } from '../lib/googleBooks'
+import { BookPageError, readBookPage } from '../lib/bookPage'
 import { getGoogleBooksKey } from '../lib/settingsRepo'
 import type { Book, Edition } from '../lib/types'
 import { renderScreen } from '../test-utils'
@@ -25,6 +26,10 @@ vi.mock('../lib/googleBooks', async (original) => ({
   completeEdition: vi.fn(),
 }))
 vi.mock('../lib/settingsRepo', () => ({ getGoogleBooksKey: vi.fn() }))
+vi.mock('../lib/bookPage', async (original) => ({
+  ...(await original<typeof import('../lib/bookPage')>()),
+  readBookPage: vi.fn(),
+}))
 vi.mock('../lib/readDate', async (original) => ({
   ...(await original<typeof import('../lib/readDate')>()),
   todayLocal: () => '2026-11-28',
@@ -69,6 +74,7 @@ beforeEach(() => {
   vi.mocked(searchByIsbn).mockResolvedValue([rosa])
   vi.mocked(searchByText).mockResolvedValue([rosa, rosa2018])
   vi.mocked(completeEdition).mockImplementation(async (edition) => edition)
+  vi.mocked(readBookPage).mockRejectedValue(new BookPageError('unavailable'))
   vi.mocked(createBook).mockImplementation(async (draft) => saved(draft))
 })
 
@@ -406,5 +412,92 @@ describe('scelta di un’edizione mentre arrivano i dati completi', () => {
     expect(await screen.findByLabelText('Titolo')).toHaveValue('Il nome della rosa')
     expect(screen.getByLabelText('Editore')).toHaveValue('Bompiani')
     expect(completeEdition).not.toHaveBeenCalled()
+  })
+})
+
+describe('lettura dalla pagina dell’editore', () => {
+  const ADELPHI_ISBN = '9788845901843'
+  const fromPage: Edition = {
+    ...rosa,
+    googleVolumeId: '',
+    title: 'Siddhartha',
+    subtitle: 'Romanzo',
+    authors: 'Hermann Hesse',
+    publisher: 'Adelphi',
+    isbn: ADELPHI_ISBN,
+    coverUrl: 'https://www.adelphi.it/spool/i__id12100_mw600__1x.jpg',
+    series: 'Piccola Biblioteca Adelphi, 32',
+    translator: 'Massimo Mila',
+    price: 13,
+  }
+
+  test('ISBN Adelphi: usa la pagina dell’editore e non interroga Google', async () => {
+    vi.mocked(readBookPage).mockResolvedValue(fromPage)
+    renderScreen(<AddBook />)
+    await typeIsbn(ADELPHI_ISBN)
+    expect(await screen.findByLabelText('Titolo')).toHaveValue('Siddhartha')
+    expect(readBookPage).toHaveBeenCalledWith('https://www.adelphi.it/libro/9788845901843')
+    expect(screen.getByLabelText('Collana')).toHaveValue('Piccola Biblioteca Adelphi, 32')
+    expect(screen.getByLabelText('Traduzione')).toHaveValue('Massimo Mila')
+    expect(searchByIsbn).not.toHaveBeenCalled()
+  })
+
+  test('ISBN Adelphi ma pagina non leggibile: prosegue con Google come prima', async () => {
+    renderScreen(<AddBook />)
+    await typeIsbn(ADELPHI_ISBN)
+    expect(await screen.findByLabelText('Titolo')).toHaveValue('Il nome della rosa')
+    expect(searchByIsbn).toHaveBeenCalledWith(ADELPHI_ISBN, 'KEY')
+  })
+
+  test('ISBN di un altro editore: non cerca nessuna pagina', async () => {
+    renderScreen(<AddBook />)
+    await typeIsbn('9788845207051')
+    await screen.findByLabelText('Titolo')
+    expect(readBookPage).not.toHaveBeenCalled()
+  })
+
+  test('in wishlist il prezzo letto dalla pagina compila il campo', async () => {
+    vi.mocked(readBookPage).mockResolvedValue(fromPage)
+    renderScreen(<AddBook />, { route: '/aggiungi?lista=wishlist', path: '/aggiungi' })
+    await typeIsbn(ADELPHI_ISBN)
+    expect(await screen.findByLabelText('Prezzo')).toHaveValue('13,00')
+  })
+
+  describe('incolla il link', () => {
+    const paste = async (text: string) => {
+      const user = userEvent.setup()
+      await user.type(screen.getByLabelText('Link alla pagina del libro'), text)
+      await user.click(screen.getByRole('button', { name: 'Leggi pagina' }))
+      return user
+    }
+
+    test('legge la pagina e apre la scheda compilata', async () => {
+      vi.mocked(readBookPage).mockResolvedValue(fromPage)
+      renderScreen(<AddBook />)
+      await paste(' https://www.adelphi.it/libro/9788845901843 ')
+      expect(await screen.findByLabelText('Titolo')).toHaveValue('Siddhartha')
+      expect(readBookPage).toHaveBeenCalledWith('https://www.adelphi.it/libro/9788845901843')
+    })
+
+    test('testo che non è un indirizzo web: lo dice senza chiamare nulla', async () => {
+      renderScreen(<AddBook />)
+      await paste('adelphi siddharta')
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Incolla un indirizzo web completo, che inizi con https://',
+      )
+      expect(readBookPage).not.toHaveBeenCalled()
+    })
+
+    test.each([
+      ['unavailable', 'La lettura delle pagine non è attiva: va installata la funzione su Supabase.'],
+      ['unreadable', 'Non riesco a leggere questa pagina. Controlla il link o inserisci il libro a mano.'],
+      ['not-a-book', 'In questa pagina non ho trovato i dati di un libro. Prova con la pagina dell’editore.'],
+    ] as const)('errore %s: messaggio e inserimento a mano ancora disponibile', async (kind, message) => {
+      vi.mocked(readBookPage).mockRejectedValue(new BookPageError(kind))
+      renderScreen(<AddBook />)
+      await paste('https://www.example.com/libro')
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(screen.getByRole('button', { name: 'Inserisci a mano' })).toBeInTheDocument()
+    })
   })
 })

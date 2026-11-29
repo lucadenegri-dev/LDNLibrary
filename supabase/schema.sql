@@ -37,6 +37,10 @@ alter table public.books alter column read_date drop not null;
 alter table public.books add column if not exists price numeric(8,2);
 alter table public.books add column if not exists where_to_buy text;
 
+-- Dati letti dalla pagina dell'editore: collana e traduzione.
+alter table public.books add column if not exists series     text;
+alter table public.books add column if not exists translator text;
+
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'books_status_check') then

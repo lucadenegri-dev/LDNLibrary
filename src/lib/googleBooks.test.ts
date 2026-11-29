@@ -178,6 +178,14 @@ describe('copertina alla larghezza richiesta', () => {
     expect(coverAtWidth(`${google}&fife=w200`, 800)).toBe(`${google}&fife=w800`)
   })
 
+  test('alle copertine del sito Adelphi chiede la larghezza adatta', () => {
+    const adelphi = 'https://www.adelphi.it/spool/i__id12100_mw600__1x.jpg'
+    expect(coverAtWidth(adelphi, 400)).toBe('https://www.adelphi.it/spool/i__id12100_mw400__1x.jpg')
+    expect(coverAtWidth(adelphi, 800)).toBe('https://www.adelphi.it/spool/i__id12100_mw800__1x.jpg')
+    const other = 'https://www.adelphi.it/spool/social__id12100_w1200__1x.jpg'
+    expect(coverAtWidth(other, 400)).toBe(other)
+  })
+
   test('gli altri indirizzi restano come sono', () => {
     const signed = 'https://xyz.supabase.co/storage/v1/object/sign/covers/u1/b1-1.jpg?token=abc'
     expect(coverAtWidth(signed, 800)).toBe(signed)

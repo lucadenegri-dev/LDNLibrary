@@ -21,6 +21,11 @@ export type Edition = {
   /** Già pronte da leggere: 'altezza 18 cm' oppure '21 × 13,5 × 3,2 cm' (altezza × larghezza × spessore). */
   dimensions: string | null
   coverUrl: string | null
+  /** Solo quando i dati vengono dalla pagina dell'editore. */
+  series?: string | null
+  translator?: string | null
+  /** Prezzo di copertina in euro. */
+  price?: number | null
 }
 
 /** In quale delle due liste sta il libro. */
@@ -40,6 +45,10 @@ export type BookDraft = {
   googleVolumeId: string | null
   categories: string | null
   dimensions: string | null
+  /** Collana, con l'eventuale numero: 'Piccola Biblioteca Adelphi, 32'. */
+  series: string | null
+  /** Chi ha tradotto il libro. */
+  translator: string | null
   description: string
   note: string
   /** 'AAAA-MM-GG'; con precisione mese o anno le parti mancanti valgono 01. Null per i libri in wishlist. */

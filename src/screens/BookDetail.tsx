@@ -202,7 +202,9 @@ export default function BookDetail() {
           )
         ) : null,
     },
+    { label: 'Traduzione', value: book.translator },
     { label: 'Editore', value: book.publisher },
+    { label: 'Collana', value: book.series },
     { label: 'Anno di pubblicazione', value: book.publishedDate },
     { label: 'Pagine', value: book.pageCount === null ? null : String(book.pageCount) },
     { label: 'Lingua', value: languageName(book.language) },

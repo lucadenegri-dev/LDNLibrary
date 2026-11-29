@@ -193,3 +193,15 @@ describe('letto oppure da leggere', () => {
     expect(screen.getByLabelText('Prezzo')).toHaveValue('9,00')
   })
 })
+
+test('collana e traduzione si vedono e si possono correggere', async () => {
+  const onSubmit = vi.fn().mockResolvedValue(undefined)
+  const user = userEvent.setup()
+  const withSeries: BookDraft = { ...initial, series: 'Piccola Biblioteca, 12', translator: 'Traduttore Esempio' }
+  render(<BookForm initial={withSeries} onSubmit={onSubmit} submitLabel="Salva" />)
+  expect(screen.getByLabelText('Collana')).toHaveValue('Piccola Biblioteca, 12')
+  expect(screen.getByLabelText('Traduzione')).toHaveValue('Traduttore Esempio')
+  await user.clear(screen.getByLabelText('Traduzione'))
+  await user.click(screen.getByRole('button', { name: 'Salva' }))
+  expect(onSubmit).toHaveBeenCalledWith({ ...withSeries, translator: null })
+})

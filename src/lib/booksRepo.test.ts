@@ -5,6 +5,8 @@ const draft: BookDraft = {
   status: 'read',
   price: null,
   whereToBuy: null,
+  series: 'Piccola Biblioteca, 12',
+  translator: 'Traduttore Esempio',
   title: 'Il nome della rosa',
   subtitle: 'Romanzo',
   categories: 'Fiction / Classics',
@@ -45,6 +47,8 @@ test('toRow usa i nomi delle colonne', () => {
     status: 'read',
     price: null,
     where_to_buy: null,
+    series: 'Piccola Biblioteca, 12',
+    translator: 'Traduttore Esempio',
     title: draft.title,
     subtitle: draft.subtitle,
     categories: draft.categories,
@@ -123,6 +127,8 @@ test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
     status: 'read',
     price: null,
     whereToBuy: null,
+    series: null,
+    translator: null,
     title: edition.title,
     subtitle: edition.subtitle,
     categories: edition.categories,
@@ -148,6 +154,8 @@ test('emptyDraft è una scheda vuota con la data di oggi', () => {
     status: 'read',
     price: null,
     whereToBuy: null,
+    series: null,
+    translator: null,
     title: '',
     subtitle: null,
     categories: null,
@@ -208,4 +216,15 @@ describe('wishlist', () => {
     expect(fromRow({ id: 'b', title: 'T', read_date: '2020-01-01' }).status).toBe('read')
     expect(fromRow({ id: 'b', title: 'T', status: 'boh', read_date: '2020-01-01' }).status).toBe('read')
   })
+})
+
+test('un’edizione letta dalla pagina dell’editore porta collana, traduzione e prezzo', () => {
+  const fromPage: Edition = { ...edition, series: 'Piccola Biblioteca, 12', translator: 'Traduttore Esempio', price: 13 }
+  expect(draftFromEdition(fromPage, '2026-11-29', 'wishlist')).toMatchObject({
+    series: 'Piccola Biblioteca, 12',
+    translator: 'Traduttore Esempio',
+    price: 13,
+    status: 'wishlist',
+  })
+  expect(fromRow({ id: 'b', title: 'T', series: 'S', translator: 'X' })).toMatchObject({ series: 'S', translator: 'X' })
 })

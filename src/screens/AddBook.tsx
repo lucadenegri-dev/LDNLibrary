@@ -4,6 +4,7 @@ import BarcodeScanner from '../components/BarcodeScanner'
 import BookForm from '../components/BookForm'
 import EditionList from '../components/EditionList'
 import { useAuth } from '../auth/AuthProvider'
+import { BookPageError, publisherPageUrl, readBookPage, type BookPageErrorKind } from '../lib/bookPage'
 import { createBook, draftFromEdition, emptyDraft, listBooks, updateBook } from '../lib/booksRepo'
 import { loadBooksCache } from '../lib/cache'
 import { uploadCover } from '../lib/covers'
@@ -38,6 +39,12 @@ const GOOGLE_MESSAGES: Record<GoogleBooksErrorKind, string> = {
 
 const listPath = (status: BookStatus) => (status === 'wishlist' ? '/?lista=wishlist' : '/')
 
+const PAGE_MESSAGES: Record<BookPageErrorKind, string> = {
+  unavailable: 'La lettura delle pagine non è attiva: va installata la funzione su Supabase.',
+  unreadable: 'Non riesco a leggere questa pagina. Controlla il link o inserisci il libro a mano.',
+  'not-a-book': 'In questa pagina non ho trovato i dati di un libro. Prova con la pagina dell’editore.',
+}
+
 export default function AddBook() {
   const navigate = useNavigate()
   // Si arriva dalla sezione "Letti" o dalla wishlist: la scheda parte da lì, ma si può cambiare.
@@ -52,6 +59,7 @@ export default function AddBook() {
   const [isbnText, setIsbnText] = useState('')
   const [titleText, setTitleText] = useState('')
   const [authorText, setAuthorText] = useState('')
+  const [linkText, setLinkText] = useState('')
   const [existing, setExisting] = useState<Book[]>(() => loadBooksCache() ?? [])
   const titleInput = useRef<HTMLInputElement>(null)
   // Ogni ricerca ha un numero: se nel frattempo l'utente ha fatto altro, il risultato in ritardo si scarta.
@@ -103,6 +111,20 @@ export default function AddBook() {
       setProblem({ message: 'Questo non sembra un ISBN valido. Controlla le cifre.' })
       return
     }
+    // Se l'editore ha una pagina raggiungibile dall'ISBN la si legge per prima: è più affidabile
+    // del catalogo. Se non si riesce, si prosegue con Google Books come prima.
+    const pageUrl = publisherPageUrl(parsed.isbn13)
+    if (pageUrl) {
+      const mine = ++searchRun.current
+      setBusy(true)
+      setProblem(null)
+      const fromPage = await readBookPage(pageUrl).catch(() => null)
+      if (searchRun.current !== mine) return
+      if (fromPage) {
+        openForm({ ...draftFromEdition(fromPage, todayLocal(), target), isbn: parsed.isbn13 })
+        return
+      }
+    }
     await search(async (key, stillWanted) => {
       const editions = await searchByIsbn(parsed.isbn13, key)
       if (!stillWanted()) return
@@ -151,6 +173,28 @@ export default function AddBook() {
         setStep({ kind: 'editions', editions })
       }
     })
+  }
+
+  /** Legge i dati dalla pagina del libro incollata dall'utente (editore o libreria online). */
+  async function handleLink(event: FormEvent) {
+    event.preventDefault()
+    const url = linkText.trim()
+    if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url)) {
+      setProblem({ message: 'Incolla un indirizzo web completo, che inizi con https://' })
+      return
+    }
+    const mine = ++searchRun.current
+    setBusy(true)
+    setProblem(null)
+    try {
+      const edition = await readBookPage(url)
+      if (searchRun.current !== mine) return
+      openForm(draftFromEdition(edition, todayLocal(), target))
+    } catch (err) {
+      if (searchRun.current !== mine) return
+      setProblem({ message: PAGE_MESSAGES[err instanceof BookPageError ? err.kind : 'unreadable'] })
+      setBusy(false)
+    }
   }
 
   function openForm(draft: BookDraft) {
@@ -256,6 +300,26 @@ export default function AddBook() {
             </label>
             <button type="submit" className="button" disabled={busy}>
               Cerca edizioni
+            </button>
+          </form>
+
+          {/* noValidate: il controllo dell'indirizzo lo fa l'app, con un messaggio in italiano. */}
+          <form className="stack text-search" onSubmit={handleLink} noValidate>
+            <p className="divider">oppure incolla il link della pagina del libro</p>
+            <label className="field">
+              <span>Link alla pagina del libro</span>
+              <input
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="https://…"
+                value={linkText}
+                onChange={(event) => setLinkText(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="button" disabled={busy}>
+              Leggi pagina
             </button>
           </form>
 

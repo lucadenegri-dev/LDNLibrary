@@ -232,6 +232,11 @@ export function coverAtWidth(src: string, width: number): string {
   } catch {
     return src
   }
+  // Anche il sito Adelphi serve le copertine alla larghezza indicata nell'indirizzo.
+  if (url.hostname === 'www.adelphi.it' && /^\/spool\/i__id\d+_mw\d+__1x\.jpg$/.test(url.pathname)) {
+    url.pathname = url.pathname.replace(/_mw\d+__/, `_mw${width}__`)
+    return url.toString()
+  }
   if (url.hostname !== 'books.google.com' || url.pathname !== '/books/content') return src
   url.searchParams.set('fife', `w${width}`)
   return url.toString()
