@@ -38,5 +38,7 @@ export default defineConfig({
     globals: true,
     setupFiles: 'src/test-setup.ts',
     restoreMocks: true,
+    // I test non devono mai vedere il progetto Supabase vero scritto in .env.local.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
   },
 })

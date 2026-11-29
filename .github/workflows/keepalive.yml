@@ -1,0 +1,27 @@
+name: Tieni sveglio Supabase
+
+# Il piano gratuito di Supabase mette in pausa il progetto dopo circa una settimana senza attività.
+# Due volte a settimana questa azione legge una riga da una tabellina senza dati personali.
+# GitHub sospende le azioni pianificate dopo 60 giorni senza modifiche al repository:
+# in quel caso si riattiva dalla scheda Actions.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1,4'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Interroga il database
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            "$SUPABASE_URL/rest/v1/keepalive?select=id&limit=1" -H "apikey: $SUPABASE_KEY")
+          echo "Risposta del database: $status"
+          test "$status" = "200"

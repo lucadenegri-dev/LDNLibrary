@@ -39,11 +39,25 @@ npm run build      # prepara il sito in dist/
 La fotocamera funziona su `localhost` e sui siti https: per usarla dal telefono l'app va
 pubblicata.
 
+## Pubblicazione
+
+Il sito si pubblica da solo su GitHub Pages a ogni modifica del ramo `main`
+(`.github/workflows/deploy.yml`): esegue i test, costruisce il sito e lo mette online.
+Indirizzo e chiave pubblica di Supabase stanno nelle variabili del repository
+(**Settings → Secrets and variables → Actions → Variables**), non nel codice.
+
+`.github/workflows/keepalive.yml` interroga il database il lunedì e il giovedì per evitare la
+pausa del piano gratuito di Supabase. GitHub sospende le azioni pianificate dopo 60 giorni senza
+modifiche al repository: arriva un'email di avviso e si riattiva dalla scheda **Actions**.
+
+Dopo la pubblicazione conviene limitare la chiave di Google Books al solo indirizzo del sito
+(console Google Cloud → Credenziali → Restrizioni applicazione → Siti web).
+
 ## Da sapere
 
 - **Pausa di Supabase.** Sul piano gratuito il progetto va in pausa dopo circa una settimana senza
   attività. L'app lo segnala e mostra l'ultimo elenco salvato, in sola lettura. Si riattiva dal
-  pannello Supabase. Il richiamo automatico che lo tiene sveglio si configura con la pubblicazione.
+  pannello Supabase. Un richiamo automatico lo tiene sveglio (vedi Pubblicazione).
 - **Copertine.** Quelle di Google Books sono salvate come link. Se una manca o non è quella giusta,
   "Cambia copertina" nella scheda permette di fotografarla.
 - **Backup.** Impostazioni → Esporta backup scarica un file con dati, descrizioni e note. Non
