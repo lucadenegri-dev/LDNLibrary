@@ -38,3 +38,26 @@ test('il riquadro senza copertina ha una tinta stabile, scelta dal titolo', () =
   const again = render(<Cover src={null} title="Lessico famigliare" authors="" />)
   expect(again.container.querySelector('.cover-missing')).toHaveAttribute('data-tint', tint!)
 })
+
+describe('copertine di Google Books', () => {
+  const google = 'https://books.google.com/books/content?id=abc123&printsec=frontcover&img=1&zoom=1&source=gbs_api'
+
+  test('chiede una versione più grande della miniatura', () => {
+    render(<Cover src={google} title="T" authors="A" />)
+    expect(screen.getByRole('img')).toHaveAttribute('src', `${google}&fife=w400`)
+  })
+
+  test('nella scheda chiede la larghezza indicata', () => {
+    render(<Cover src={google} title="T" authors="A" width={800} />)
+    expect(screen.getByRole('img')).toHaveAttribute('src', `${google}&fife=w800`)
+  })
+
+  test('se la versione grande non si carica torna alla miniatura, e solo dopo al riquadro', () => {
+    render(<Cover src={google} title="Titolo" authors="A" />)
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.getByRole('img')).toHaveAttribute('src', google)
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText('Titolo')).toBeInTheDocument()
+  })
+})

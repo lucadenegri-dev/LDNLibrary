@@ -149,7 +149,7 @@ export default function BookDetail() {
       <StatusBanner kind={problem} />
 
       <div className="detail-cover">
-        <Cover src={coverSrc} title={book.title} authors={book.authors} loading="eager" />
+        <Cover src={coverSrc} title={book.title} authors={book.authors} loading="eager" width={800} />
       </div>
 
       <h1 className="detail-title">{book.title}</h1>

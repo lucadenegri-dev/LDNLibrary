@@ -1,6 +1,6 @@
 import full from './fixtures/volume-full.json'
 import minimal from './fixtures/volume-minimal.json'
-import { GoogleBooksError, mapVolume, searchByIsbn, searchByText } from './googleBooks'
+import { coverAtWidth, GoogleBooksError, mapVolume, searchByIsbn, searchByText } from './googleBooks'
 
 const okJson = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 const failing = (status: number) =>
@@ -150,4 +150,24 @@ test('rete assente: errore network', async () => {
   await expect(
     searchByIsbn('9788845207051', 'KEY', fetchFn as unknown as typeof fetch),
   ).rejects.toMatchObject({ kind: 'network' })
+})
+
+describe('copertina alla larghezza richiesta', () => {
+  const google = 'https://books.google.com/books/content?id=abc123&printsec=frontcover&img=1&zoom=1&source=gbs_api'
+
+  test('ai link di Google Books chiede la versione più grande disponibile fino a quella larghezza', () => {
+    expect(coverAtWidth(google, 800)).toBe(`${google}&fife=w800`)
+    expect(coverAtWidth(google, 400)).toBe(`${google}&fife=w400`)
+  })
+
+  test('una richiesta già presente viene sostituita, non raddoppiata', () => {
+    expect(coverAtWidth(`${google}&fife=w200`, 800)).toBe(`${google}&fife=w800`)
+  })
+
+  test('gli altri indirizzi restano come sono', () => {
+    const signed = 'https://xyz.supabase.co/storage/v1/object/sign/covers/u1/b1-1.jpg?token=abc'
+    expect(coverAtWidth(signed, 800)).toBe(signed)
+    expect(coverAtWidth('blob:http://localhost/123', 800)).toBe('blob:http://localhost/123')
+    expect(coverAtWidth('non un indirizzo', 800)).toBe('non un indirizzo')
+  })
 })

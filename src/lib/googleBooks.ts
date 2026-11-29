@@ -138,3 +138,20 @@ export async function searchByText(
   // Lo spazio diventa "+" nell'indirizzo, che è la forma documentata da Google.
   return request(terms.join(' '), key, { printType: 'books', maxResults: '20' }, fetchFn)
 }
+
+/**
+ * Il link salvato è la miniatura di Google Books, larga circa 128 pixel: su un telefono appare sgranata.
+ * Con il parametro `fife` Google restituisce la versione più grande che possiede fino alla larghezza
+ * chiesta (per molti libri italiani non supera i 300 pixel). Gli altri indirizzi restano invariati.
+ */
+export function coverAtWidth(src: string, width: number): string {
+  let url: URL
+  try {
+    url = new URL(src)
+  } catch {
+    return src
+  }
+  if (url.hostname !== 'books.google.com' || url.pathname !== '/books/content') return src
+  url.searchParams.set('fife', `w${width}`)
+  return url.toString()
+}
