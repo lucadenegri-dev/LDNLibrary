@@ -32,7 +32,7 @@ export default function Login() {
 
   return (
     <main className="screen login">
-      <h1>Libreria</h1>
+      <h1>Diario di lettura</h1>
       <p className="lede">I libri che hai letto, con la loro copertina.</p>
       <form onSubmit={handleSubmit} className="stack">
         <label className="field">

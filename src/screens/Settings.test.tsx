@@ -102,3 +102,8 @@ test('esci chiama signOut', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Esci' }))
   expect(auth.signOut).toHaveBeenCalled()
 })
+
+test('dalle impostazioni si torna all’elenco con "Indietro"', async () => {
+  renderScreen(<Settings />)
+  expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/')
+})

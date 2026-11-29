@@ -131,7 +131,10 @@ export default function BookDetail() {
   const inWishlist = book?.status === 'wishlist'
   const back = (
     <Link to={inWishlist ? '/?lista=wishlist' : '/'} className="back-link">
-      Libreria
+      <span className="back-arrow" aria-hidden="true">
+        ←
+      </span>
+      Indietro
     </Link>
   )
 

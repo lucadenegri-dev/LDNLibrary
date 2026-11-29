@@ -83,7 +83,7 @@ export default function Library() {
   return (
     <main className="screen library">
       <header className="topbar">
-        <h1>Libreria</h1>
+        <h1>Diario di lettura</h1>
         <Link to="/impostazioni" className="icon-button" aria-label="Impostazioni">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />

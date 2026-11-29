@@ -149,7 +149,7 @@ test('elimina annullato: deleteBook non chiamato', async () => {
 test('libro inesistente', async () => {
   open(null)
   expect(await screen.findByText('Libro non trovato.')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /Libreria/ })).toHaveAttribute('href', '/')
+  expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/')
 })
 
 test('database irraggiungibile: mostra il libro dall’elenco salvato, in sola lettura', async () => {
@@ -273,7 +273,7 @@ describe('libro in wishlist', () => {
   test('il ritorno porta alla wishlist', async () => {
     open(wished)
     await screen.findByRole('heading', { name: 'Il nome della rosa' })
-    expect(screen.getByRole('link', { name: 'Libreria' })).toHaveAttribute('href', '/?lista=wishlist')
+    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/?lista=wishlist')
   })
 
   test('"L’ho letto": salva tra i letti con la data di oggi e la scheda lo mostra', async () => {
@@ -331,7 +331,7 @@ describe('libro in wishlist', () => {
     expect(screen.queryByText('Prezzo')).not.toBeInTheDocument()
     expect(screen.queryByText('Dove comprarlo')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "L'ho letto" })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Libreria' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/')
   })
 })
 
@@ -340,4 +340,13 @@ test('collana e traduzione compaiono tra i dati del libro', async () => {
   await screen.findByRole('heading', { name: 'Il nome della rosa' })
   expect(screen.getByText('Collana').nextElementSibling).toHaveTextContent('Piccola Biblioteca, 12')
   expect(screen.getByText('Traduzione').nextElementSibling).toHaveTextContent('Traduttore Esempio')
+})
+
+test('il tasto per tornare all’elenco si chiama "Indietro", con la freccia', async () => {
+  open()
+  await screen.findByRole('heading', { name: 'Il nome della rosa' })
+  const back = screen.getByRole('link', { name: 'Indietro' })
+  // Lo spazio tra freccia e parola lo dà lo stile, non il testo.
+  expect(back).toHaveTextContent(/^←\s*Indietro$/)
+  expect(back).toHaveAttribute('href', '/')
 })

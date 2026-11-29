@@ -237,10 +237,22 @@ export default function AddBook() {
       <header className="topbar">
         {step.kind === 'start' || step.kind === 'saved-without-photo' ? (
           <Link to={listPath(target)} className="back-link">
-            {step.kind === 'start' ? 'Annulla' : 'Libreria'}
+            {step.kind === 'start' ? (
+              'Annulla'
+            ) : (
+              <>
+                <span className="back-arrow" aria-hidden="true">
+                  ←
+                </span>
+                Indietro
+              </>
+            )}
           </Link>
         ) : (
           <button type="button" className="back-link" onClick={backToStart}>
+            <span className="back-arrow" aria-hidden="true">
+              ←
+            </span>
             Indietro
           </button>
         )}

@@ -58,3 +58,8 @@ test('i campi permettono al telefono di proporre le credenziali salvate', () => 
   expect(screen.getByLabelText('Email')).toHaveAttribute('autocomplete', 'username')
   expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
 })
+
+test('la schermata di accesso porta il nome dell’app', () => {
+  renderScreen(<Login />, { auth: fakeAuth({ status: 'signed-out', userId: null }) })
+  expect(screen.getByRole('heading', { name: 'Diario di lettura' })).toBeInTheDocument()
+})

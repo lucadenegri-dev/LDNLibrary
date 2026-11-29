@@ -20,7 +20,7 @@ const renderShell = (auth = fakeAuth(), route = '/') =>
 
 test('senza configurazione spiega cosa manca invece di rompersi', () => {
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Libreria' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Diario di lettura' })).toBeInTheDocument()
   expect(screen.getByText(/\.env\.local/)).toBeInTheDocument()
 })
 
@@ -36,11 +36,11 @@ test('durante il controllo della sessione non mostra il modulo di accesso', () =
 
 test('con l’accesso mostra la libreria', async () => {
   renderShell()
-  expect(await screen.findByRole('heading', { name: 'Libreria' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Diario di lettura' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Accedi' })).not.toBeInTheDocument()
 })
 
 test('percorso sconosciuto riporta alla libreria', async () => {
   renderShell(fakeAuth(), '/non-esiste')
-  expect(await screen.findByRole('heading', { name: 'Libreria' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Diario di lettura' })).toBeInTheDocument()
 })

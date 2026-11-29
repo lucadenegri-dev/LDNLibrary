@@ -78,7 +78,10 @@ export default function Settings() {
     <main className="screen settings">
       <header className="topbar">
         <Link to="/" className="back-link">
-          Libreria
+          <span className="back-arrow" aria-hidden="true">
+            ←
+          </span>
+          Indietro
         </Link>
         <h1>Impostazioni</h1>
       </header>

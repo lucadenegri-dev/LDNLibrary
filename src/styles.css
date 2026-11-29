@@ -150,15 +150,17 @@ a {
 .library .topbar h1,
 .login h1 {
   font-family: var(--display);
-  font-size: clamp(2.4rem, 10vw, 3rem);
+  /* "Diario di lettura" deve stare su una riga anche su un telefono stretto. */
+  font-size: clamp(1.75rem, 7.6vw, 2.6rem);
   font-weight: 500;
   letter-spacing: -0.01em;
-  line-height: 1;
+  line-height: 1.05;
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   min-height: 2.75rem;
   padding: 0 0.25rem 0 0;
   border: 0;
@@ -168,6 +170,12 @@ a {
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
+}
+
+/* La freccia accompagna la parola ma non porta la sottolineatura. */
+.back-arrow {
+  display: inline-block;
+  text-decoration: none;
 }
 
 .icon-button {

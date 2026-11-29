@@ -235,3 +235,9 @@ describe('righe dell’elenco', () => {
     expect(await screen.findByRole('link', { name: 'Aggiungi un libro' })).toHaveTextContent('Aggiungi un libro')
   })
 })
+
+test('la schermata principale si intitola "Diario di lettura"', async () => {
+  mockedList.mockResolvedValue([])
+  renderScreen(<Library />)
+  expect(screen.getByRole('heading', { level: 1, name: 'Diario di lettura' })).toBeInTheDocument()
+})

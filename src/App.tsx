@@ -34,7 +34,7 @@ export function Shell() {
 function MissingConfiguration() {
   return (
     <main className="screen">
-      <h1>Libreria</h1>
+      <h1>Diario di lettura</h1>
       <p role="alert" className="message message-error">
         Manca il collegamento a Supabase. Copia <code>.env.example</code> in <code>.env.local</code>,
         inserisci indirizzo e chiave pubblica del progetto e riavvia l'app.
