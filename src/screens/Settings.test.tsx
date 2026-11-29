@@ -222,3 +222,10 @@ test('dalle impostazioni si torna all’elenco con "Indietro"', () => {
   renderScreen(<Settings />)
   expect(screen.getByRole('link', { name: 'Indietro' })).toHaveAttribute('href', '/')
 })
+
+test('le impostazioni non nominano i servizi tecnici dietro l’app', async () => {
+  renderScreen(<Settings />)
+  await screen.findByText('amica@example.com')
+  expect(screen.getByText('Il backup contiene dati, descrizioni e note, ma non le foto di copertina che hai caricato.')).toBeInTheDocument()
+  expect(screen.queryByText(/Supabase/i)).not.toBeInTheDocument()
+})

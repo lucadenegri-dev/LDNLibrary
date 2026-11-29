@@ -309,7 +309,7 @@ export default function Settings() {
       <section className="settings-section">
         <h2>Copia di sicurezza</h2>
         <p className="muted">
-          Il backup contiene dati, descrizioni e note. Le foto di copertina che hai caricato restano su Supabase.
+          Il backup contiene dati, descrizioni e note, ma non le foto di copertina che hai caricato.
         </p>
         <button type="button" className="button" disabled={exporting} onClick={exportBackup}>
           Esporta backup
