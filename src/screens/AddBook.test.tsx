@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createBook, emptyDraft, listBooks, updateBook } from '../lib/booksRepo'
 import { uploadCover } from '../lib/covers'
-import { GoogleBooksError, searchByIsbn, searchByText } from '../lib/googleBooks'
+import { completeEdition, GoogleBooksError, searchByIsbn, searchByText } from '../lib/googleBooks'
 import { getGoogleBooksKey } from '../lib/settingsRepo'
 import type { Book, Edition } from '../lib/types'
 import { renderScreen } from '../test-utils'
@@ -22,6 +22,7 @@ vi.mock('../lib/googleBooks', async (original) => ({
   ...(await original<typeof import('../lib/googleBooks')>()),
   searchByIsbn: vi.fn(),
   searchByText: vi.fn(),
+  completeEdition: vi.fn(),
 }))
 vi.mock('../lib/settingsRepo', () => ({ getGoogleBooksKey: vi.fn() }))
 vi.mock('../lib/readDate', async (original) => ({
@@ -64,6 +65,7 @@ beforeEach(() => {
   vi.mocked(getGoogleBooksKey).mockResolvedValue('KEY')
   vi.mocked(searchByIsbn).mockResolvedValue([rosa])
   vi.mocked(searchByText).mockResolvedValue([rosa, rosa2018])
+  vi.mocked(completeEdition).mockImplementation(async (edition) => edition)
   vi.mocked(createBook).mockImplementation(async (draft) => saved(draft))
 })
 
@@ -259,5 +261,42 @@ test('ricerca lenta superata dall’inserimento a mano: il risultato in ritardo 
     googleVolumeId: null,
     coverUrl: null,
     isbn: null,
+  })
+})
+
+describe('dati completi dell’edizione', () => {
+  // Come arriva spesso dalla ricerca: senza editore, descrizione e pagine.
+  const lite: Edition = { ...rosa, publisher: null, description: '', pageCount: null }
+
+  test('dopo la ricerca per ISBN la scheda si apre con i dati completi del volume', async () => {
+    vi.mocked(searchByIsbn).mockResolvedValue([lite])
+    vi.mocked(completeEdition).mockResolvedValue(rosa)
+    renderScreen(<AddBook />)
+    await typeIsbn('9788845207051')
+    expect(await screen.findByLabelText('Descrizione')).toHaveValue('Un’abbazia, sette morti.')
+    expect(screen.getByLabelText('Editore')).toHaveValue('Bompiani')
+    expect(screen.getByLabelText('Pagine')).toHaveValue('503')
+    expect(completeEdition).toHaveBeenCalledWith(lite, 'KEY')
+  })
+
+  test('anche l’edizione scelta dall’elenco viene completata', async () => {
+    vi.mocked(searchByText).mockResolvedValue([lite, rosa2018])
+    vi.mocked(completeEdition).mockResolvedValue(rosa)
+    renderScreen(<AddBook />)
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Titolo del libro'), 'nome della rosa')
+    await user.click(screen.getByRole('button', { name: 'Cerca edizioni' }))
+    await user.click(await screen.findByRole('button', { name: /Il nome della rosa, 1989/ }))
+    expect(await screen.findByLabelText('Descrizione')).toHaveValue('Un’abbazia, sette morti.')
+    expect(completeEdition).toHaveBeenCalledWith(lite, 'KEY')
+  })
+
+  test('ISBN con più edizioni: quella scelta conserva l’ISBN cercato', async () => {
+    const senzaIsbn: Edition = { ...rosa2018, isbn: null }
+    vi.mocked(searchByIsbn).mockResolvedValue([rosa, senzaIsbn])
+    renderScreen(<AddBook />)
+    const user = await typeIsbn('978-88-452-0705-1')
+    await user.click(await screen.findByRole('button', { name: /La nave di Teseo, 2018/ }))
+    expect(await screen.findByLabelText('ISBN')).toHaveValue('9788845207051')
   })
 })

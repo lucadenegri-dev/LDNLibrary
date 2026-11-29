@@ -8,7 +8,13 @@ import { createBook, draftFromEdition, emptyDraft, listBooks, updateBook } from 
 import { loadBooksCache } from '../lib/cache'
 import { uploadCover } from '../lib/covers'
 import { classifyError, problemMessage } from '../lib/errors'
-import { GoogleBooksError, searchByIsbn, searchByText, type GoogleBooksErrorKind } from '../lib/googleBooks'
+import {
+  completeEdition,
+  GoogleBooksError,
+  searchByIsbn,
+  searchByText,
+  type GoogleBooksErrorKind,
+} from '../lib/googleBooks'
 import { isBookBarcode, parseIsbn } from '../lib/isbn'
 import { todayLocal } from '../lib/readDate'
 import { getGoogleBooksKey } from '../lib/settingsRepo'
@@ -16,7 +22,7 @@ import type { Book, BookDraft, Edition } from '../lib/types'
 
 type Step =
   | { kind: 'start' }
-  | { kind: 'editions'; editions: Edition[] }
+  | { kind: 'editions'; editions: Edition[]; isbn?: string }
   | { kind: 'form'; draft: BookDraft }
   | { kind: 'saved-without-photo'; bookId: string }
 
@@ -98,12 +104,29 @@ export default function AddBook() {
       if (editions.length === 0) {
         setProblem({ message: 'Nessuna edizione trovata per questo ISBN.', manualIsbn: parsed.isbn13 })
       } else if (editions.length === 1) {
+        const full = await completeEdition(editions[0], key)
+        if (!stillWanted()) return
         // L'ISBN letto dal libro vale più di quello, a volte assente, del catalogo.
-        openForm({ ...draftFromEdition(editions[0], todayLocal()), isbn: parsed.isbn13 })
+        openForm({ ...draftFromEdition(full, todayLocal()), isbn: parsed.isbn13 })
       } else {
-        setStep({ kind: 'editions', editions })
+        setStep({ kind: 'editions', editions, isbn: parsed.isbn13 })
       }
     })
+  }
+
+  /** Apre la scheda dell'edizione scelta dall'elenco, dopo averne chiesto i dati completi. */
+  async function pickEdition(edition: Edition, isbn?: string) {
+    const mine = ++searchRun.current
+    setBusy(true)
+    let full = edition
+    try {
+      full = await completeEdition(edition, await getGoogleBooksKey())
+    } catch {
+      // Se la chiave non si legge si apre comunque la scheda con i dati della ricerca.
+    }
+    if (searchRun.current !== mine) return
+    const draft = draftFromEdition(full, todayLocal())
+    openForm(isbn ? { ...draft, isbn } : draft)
   }
 
   async function handleTextSearch(event: FormEvent) {
@@ -270,10 +293,8 @@ export default function AddBook() {
       {step.kind === 'editions' && (
         <div className="stack">
           <p className="muted">Scegli l'edizione che hai letto.</p>
-          <EditionList
-            editions={step.editions}
-            onPick={(edition) => openForm(draftFromEdition(edition, todayLocal()))}
-          />
+          <EditionList editions={step.editions} onPick={(edition) => void pickEdition(edition, step.isbn)} />
+          {busy && <p className="muted">Recupero i dati dell'edizione…</p>}
         </div>
       )}
 

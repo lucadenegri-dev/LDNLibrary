@@ -21,8 +21,9 @@ const asObject = (value: unknown): Json =>
   typeof value === 'object' && value !== null ? (value as Json) : {}
 const asText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+// Google usa 0 per "non indicato" (per esempio il numero di pagine nei risultati di ricerca).
 const asNumber = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isFinite(value) ? value : null
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
 
 function plainText(raw: string): string {
   // Le descrizioni arrivano a volte con tag ed entità HTML, a volte come testo semplice.
@@ -79,18 +80,9 @@ export function mapVolume(item: unknown): Edition {
   }
 }
 
-async function request(
-  query: string,
-  key: string,
-  extra: Record<string, string>,
-  fetchFn: typeof fetch,
-): Promise<Edition[]> {
+async function getJson(url: URL, key: string, fetchFn: typeof fetch): Promise<unknown> {
   const cleanKey = key.trim()
   if (!cleanKey) throw new GoogleBooksError('no-key')
-
-  const url = new URL(ENDPOINT)
-  url.searchParams.set('q', query)
-  for (const [name, value] of Object.entries(extra)) url.searchParams.set(name, value)
   url.searchParams.set('key', cleanKey)
 
   let response: Response
@@ -104,14 +96,65 @@ async function request(
   if (response.status === 429) throw new GoogleBooksError('quota')
   if (!response.ok) throw new GoogleBooksError('other')
 
-  let body: unknown
   try {
-    body = await response.json()
+    return await response.json()
   } catch {
     throw new GoogleBooksError('other')
   }
-  const items = asObject(body).items
+}
+
+async function request(
+  query: string,
+  key: string,
+  extra: Record<string, string>,
+  fetchFn: typeof fetch,
+): Promise<Edition[]> {
+  const url = new URL(ENDPOINT)
+  url.searchParams.set('q', query)
+  for (const [name, value] of Object.entries(extra)) url.searchParams.set(name, value)
+  const items = asObject(await getJson(url, key, fetchFn)).items
   return Array.isArray(items) ? items.map(mapVolume) : []
+}
+
+/** La scheda di un singolo volume: è più ricca di quella che compare nei risultati di ricerca. */
+export async function fetchVolume(
+  volumeId: string,
+  key: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Edition> {
+  const url = new URL(`${ENDPOINT}/${encodeURIComponent(volumeId)}`)
+  return mapVolume(await getJson(url, key, fetchFn))
+}
+
+/**
+ * Nei risultati di ricerca Google Books omette spesso editore, descrizione e numero di pagine.
+ * Qui si chiede la scheda completa del volume e si riempiono i vuoti; ciò che la ricerca aveva
+ * già trovato resta. Se la scheda completa non arriva, si tengono i dati della ricerca.
+ */
+export async function completeEdition(
+  edition: Edition,
+  key: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<Edition> {
+  if (!edition.googleVolumeId) return edition
+  let detail: Edition
+  try {
+    detail = await fetchVolume(edition.googleVolumeId, key, fetchFn)
+  } catch {
+    return edition
+  }
+  return {
+    googleVolumeId: edition.googleVolumeId,
+    title: detail.title || edition.title,
+    authors: detail.authors || edition.authors,
+    publisher: detail.publisher ?? edition.publisher,
+    publishedDate: detail.publishedDate ?? edition.publishedDate,
+    isbn: detail.isbn ?? edition.isbn,
+    pageCount: detail.pageCount ?? edition.pageCount,
+    language: detail.language ?? edition.language,
+    description: detail.description || edition.description,
+    coverUrl: detail.coverUrl ?? edition.coverUrl,
+  }
 }
 
 /** Cerca un'edizione precisa. Se l'ISBN-13 non dà risultati riprova con la forma a 10 cifre. */

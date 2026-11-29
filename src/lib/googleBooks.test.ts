@@ -1,6 +1,14 @@
 import full from './fixtures/volume-full.json'
 import minimal from './fixtures/volume-minimal.json'
-import { coverAtWidth, GoogleBooksError, mapVolume, searchByIsbn, searchByText } from './googleBooks'
+import {
+  completeEdition,
+  coverAtWidth,
+  fetchVolume,
+  GoogleBooksError,
+  mapVolume,
+  searchByIsbn,
+  searchByText,
+} from './googleBooks'
 
 const okJson = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 const failing = (status: number) =>
@@ -169,5 +177,58 @@ describe('copertina alla larghezza richiesta', () => {
     expect(coverAtWidth(signed, 800)).toBe(signed)
     expect(coverAtWidth('blob:http://localhost/123', 800)).toBe('blob:http://localhost/123')
     expect(coverAtWidth('non un indirizzo', 800)).toBe('non un indirizzo')
+  })
+})
+
+test('zero pagine significa "non indicato", non un libro di zero pagine', () => {
+  expect(mapVolume(withVolumeInfo({ pageCount: 0 })).pageCount).toBeNull()
+})
+
+describe('scheda completa di un volume', () => {
+  // Nei risultati di ricerca Google Books omette spesso editore, descrizione e pagine,
+  // che invece restituisce chiedendo il singolo volume.
+  const lite = {
+    ...mapVolume(full),
+    publisher: null,
+    description: '',
+    pageCount: null,
+  }
+
+  test('fetchVolume chiede il singolo volume con la chiave', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(okJson(full))
+    const edition = await fetchVolume('abc123', 'KEY', fetchFn as unknown as typeof fetch)
+    const url = queryOf(fetchFn)
+    expect(url.origin + url.pathname).toBe('https://www.googleapis.com/books/v1/volumes/abc123')
+    expect(url.searchParams.get('key')).toBe('KEY')
+    expect(edition.publisher).toBe('Bompiani')
+  })
+
+  test('completeEdition aggiunge ciò che la ricerca non aveva restituito', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(okJson(full))
+    const complete = await completeEdition(lite, 'KEY', fetchFn as unknown as typeof fetch)
+    expect(complete).toEqual(mapVolume(full))
+  })
+
+  test('ciò che la ricerca aveva già trovato non viene perso se la scheda completa non lo ha', async () => {
+    const poorer = withVolumeInfo({ industryIdentifiers: undefined, imageLinks: undefined, authors: undefined })
+    const fetchFn = vi.fn().mockResolvedValue(okJson(poorer))
+    const complete = await completeEdition(lite, 'KEY', fetchFn as unknown as typeof fetch)
+    expect(complete.isbn).toBe('9788845207051')
+    expect(complete.coverUrl).toBe(lite.coverUrl)
+    expect(complete.authors).toBe('Umberto Eco')
+    expect(complete.publisher).toBe('Bompiani')
+  })
+
+  test('se la scheda completa non arriva restano i dati della ricerca, senza errori', async () => {
+    await expect(completeEdition(lite, 'KEY', failing(429))).resolves.toEqual(lite)
+    const offline = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(completeEdition(lite, 'KEY', offline as unknown as typeof fetch)).resolves.toEqual(lite)
+  })
+
+  test('senza identificativo del volume non chiama la rete', async () => {
+    const fetchFn = vi.fn()
+    const manual = { ...lite, googleVolumeId: '' }
+    await expect(completeEdition(manual, 'KEY', fetchFn as unknown as typeof fetch)).resolves.toEqual(manual)
+    expect(fetchFn).not.toHaveBeenCalled()
   })
 })
