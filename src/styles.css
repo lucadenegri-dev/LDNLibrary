@@ -4,7 +4,8 @@
    tutto il resto resta sobrio. */
 
 :root {
-  color-scheme: light dark;
+  /* Il quaderno è sempre chiaro, anche quando il telefono è in modalità scura. */
+  color-scheme: light;
 
   --carta: #eef0ea;
   --foglio: #f8f9f5;
@@ -34,19 +35,6 @@
   color: var(--inchiostro);
   background: var(--carta);
   -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --carta: #18201c;
-    --foglio: #212b26;
-    --inchiostro: #e7ece6;
-    --inchiostro-tenue: #9daba3;
-    --riga: #3a4741;
-    --matita: #df6a55;
-    --matita-testo: #18201c;
-    --ombra: rgba(0, 0, 0, 0.5);
-  }
 }
 
 *,
@@ -487,17 +475,17 @@ select {
 
 .row-item {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 3.4rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.8rem;
-  min-height: 4.6rem;
+  gap: 0.9rem;
+  min-height: 6rem;
   padding: 0.55rem 0;
   border-bottom: 1px solid var(--riga);
   text-decoration: none;
 }
 
 .row-item .cover {
-  height: 3.6rem;
+  height: 4.9rem;
   align-items: center;
 }
 
@@ -654,11 +642,11 @@ select {
 
 .edition {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-columns: 3.4rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.8rem;
+  gap: 0.9rem;
   width: 100%;
-  min-height: 4.6rem;
+  min-height: 6rem;
   padding: 0.55rem 0;
   border: 0;
   border-bottom: 1px solid var(--riga);
@@ -670,7 +658,7 @@ select {
 }
 
 .edition .cover {
-  height: 3.6rem;
+  height: 4.9rem;
   align-items: center;
 }
 
