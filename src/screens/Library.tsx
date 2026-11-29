@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import Cover from '../components/Cover'
 import StatusBanner from '../components/StatusBanner'
 import { listBooks } from '../lib/booksRepo'
 import { loadBooksCache, saveBooksCache } from '../lib/cache'
 import { coverSources, directSources } from '../lib/covers'
 import { classifyError, type ProblemKind } from '../lib/errors'
-import { filterBooks, groupByYear } from '../lib/library'
+import { filterBooks, groupByYear, readBooks, wishlistBooks } from '../lib/library'
 import type { Book } from '../lib/types'
 
 export default function Library() {
@@ -16,6 +16,9 @@ export default function Library() {
   const [problem, setProblem] = useState<ProblemKind | null>(null)
   const [signed, setSigned] = useState<Record<string, string>>({})
   const [query, setQuery] = useState('')
+  // La sezione aperta sta nell'indirizzo, così tornando dalla scheda di un libro si ritrova quella giusta.
+  const [params] = useSearchParams()
+  const section = params.get('lista') === 'wishlist' ? 'wishlist' : 'read'
 
   const load = useCallback(async () => {
     try {
@@ -48,8 +51,12 @@ export default function Library() {
   }, [books])
 
   const sources = useMemo(() => ({ ...directSources(books ?? []), ...signed }), [books, signed])
-  const visible = useMemo(() => filterBooks(books ?? [], query), [books, query])
-  const groups = useMemo(() => groupByYear(visible), [visible])
+  const inSection = useMemo(
+    () => (section === 'wishlist' ? wishlistBooks(books ?? []) : readBooks(books ?? [])),
+    [books, section],
+  )
+  const visible = useMemo(() => filterBooks(inSection, query), [inSection, query])
+  const groups = useMemo(() => (section === 'read' ? groupByYear(visible) : []), [section, visible])
 
   return (
     <main className="screen library">
@@ -64,9 +71,18 @@ export default function Library() {
         </Link>
       </header>
 
+      <nav className="sections" aria-label="Sezioni">
+        <Link to="/" aria-current={section === 'read' ? 'page' : undefined}>
+          Letti
+        </Link>
+        <Link to="/?lista=wishlist" aria-current={section === 'wishlist' ? 'page' : undefined}>
+          Wishlist
+        </Link>
+      </nav>
+
       <StatusBanner kind={problem} />
 
-      {books && books.length > 0 && (
+      {inSection.length > 0 && (
         <input
           type="search"
           className="search"
@@ -79,12 +95,32 @@ export default function Library() {
 
       {!books && !loaded && <p className="muted">Caricamento…</p>}
 
-      {books && books.length === 0 && !problem && (
-        <p className="empty">Ancora nessun libro. Tocca + per aggiungere il primo.</p>
+      {books && inSection.length === 0 && !problem && (
+        <p className="empty">
+          {section === 'wishlist'
+            ? 'La wishlist è vuota. Tocca + per aggiungere un libro che vuoi leggere.'
+            : 'Ancora nessun libro. Tocca + per aggiungere il primo.'}
+        </p>
       )}
 
-      {books && books.length > 0 && groups.length === 0 && (
+      {inSection.length > 0 && visible.length === 0 && (
         <p className="empty">Nessun libro corrisponde alla ricerca.</p>
+      )}
+
+      {section === 'wishlist' && visible.length > 0 && (
+        <ul className="grid wishlist-grid">
+          {visible.map((book) => (
+            <li key={book.id}>
+              <Link
+                to={`/libro/${book.id}`}
+                className="grid-item"
+                aria-label={[book.title, book.authors].filter(Boolean).join(', ')}
+              >
+                <Cover src={sources[book.id] ?? null} title={book.title} authors={book.authors} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
 
       {groups.map((group) => (
@@ -116,7 +152,11 @@ export default function Library() {
           <span aria-hidden="true">+</span>
         </button>
       ) : (
-        <Link to="/aggiungi" className="fab" aria-label="Aggiungi un libro">
+        <Link
+          to={section === 'wishlist' ? '/aggiungi?lista=wishlist' : '/aggiungi'}
+          className="fab"
+          aria-label="Aggiungi un libro"
+        >
           <span aria-hidden="true">+</span>
         </Link>
       )}

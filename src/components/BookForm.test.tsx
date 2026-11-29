@@ -1,6 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { emptyDraft } from '../lib/booksRepo'
+
+vi.mock('../lib/readDate', async (original) => ({
+  ...(await original<typeof import('../lib/readDate')>()),
+  todayLocal: () => '2026-11-29',
+}))
 import type { BookDraft } from '../lib/types'
 import BookForm from './BookForm'
 
@@ -115,4 +120,76 @@ test('sottotitolo, categoria e dimensioni si vedono e si possono correggere', as
   await user.clear(screen.getByLabelText('Sottotitolo'))
   await user.click(screen.getByRole('button', { name: 'Salva' }))
   expect(onSubmit).toHaveBeenCalledWith({ ...withExtras, categories: 'Giallo storico', subtitle: null })
+})
+
+describe('letto oppure da leggere', () => {
+  const wished: BookDraft = { ...emptyDraft('2026-11-29', 'wishlist'), title: 'Il barone rampante' }
+
+  test('scheda di wishlist: niente data, compaiono prezzo e dove comprarlo, e si salvano', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<BookForm initial={wished} onSubmit={onSubmit} submitLabel="Salva" />)
+    expect(screen.getByRole('radio', { name: 'Lo voglio leggere' })).toBeChecked()
+    expect(screen.queryByLabelText('Giorno')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Prezzo'), '12,5')
+    await user.type(screen.getByLabelText('Dove comprarlo'), ' Libreria sotto casa ')
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(onSubmit).toHaveBeenCalledWith({
+      ...wished,
+      status: 'wishlist',
+      readDate: null,
+      price: 12.5,
+      whereToBuy: 'Libreria sotto casa',
+    })
+  })
+
+  test('scheda di un libro letto: prezzo e dove comprarlo non compaiono', () => {
+    render(<BookForm initial={initial} onSubmit={vi.fn()} submitLabel="Salva" />)
+    expect(screen.getByRole('radio', { name: "L'ho letto" })).toBeChecked()
+    expect(screen.queryByLabelText('Prezzo')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Dove comprarlo')).not.toBeInTheDocument()
+  })
+
+  test('prezzo che non è un numero: non salva e lo dice', async () => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(<BookForm initial={wished} onSubmit={onSubmit} submitLabel="Salva" />)
+    await user.type(screen.getByLabelText('Prezzo'), 'dodici')
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Il prezzo non è un numero valido.')
+  })
+
+  test('da wishlist a letto: compare la data di oggi e viene salvata', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<BookForm initial={wished} onSubmit={onSubmit} submitLabel="Salva" />)
+    await user.click(screen.getByRole('radio', { name: "L'ho letto" }))
+    expect(screen.getByLabelText('Giorno')).toHaveValue('2026-11-29')
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ status: 'read', readDate: '2026-11-29', readPrecision: 'day' })
+  })
+
+  test('da letto a wishlist e ritorno: la data che c’era non si perde', async () => {
+    const user = userEvent.setup()
+    render(<BookForm initial={{ ...initial, readDate: '2026-11-20' }} onSubmit={vi.fn()} submitLabel="Salva" />)
+    await user.click(screen.getByRole('radio', { name: 'Lo voglio leggere' }))
+    expect(screen.queryByLabelText('Giorno')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: "L'ho letto" }))
+    expect(screen.getByLabelText('Giorno')).toHaveValue('2026-11-20')
+  })
+
+  test('un libro passato a wishlist si salva senza data', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<BookForm initial={initial} onSubmit={onSubmit} submitLabel="Salva" />)
+    await user.click(screen.getByRole('radio', { name: 'Lo voglio leggere' }))
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ status: 'wishlist', readDate: null })
+  })
+
+  test('il prezzo già salvato si rilegge nel campo', () => {
+    render(<BookForm initial={{ ...wished, price: 9 }} onSubmit={vi.fn()} submitLabel="Salva" />)
+    expect(screen.getByLabelText('Prezzo')).toHaveValue('9,00')
+  })
 })

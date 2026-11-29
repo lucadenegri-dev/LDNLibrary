@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import BarcodeScanner from '../components/BarcodeScanner'
 import BookForm from '../components/BookForm'
 import EditionList from '../components/EditionList'
@@ -18,7 +18,7 @@ import {
 import { isBookBarcode, parseIsbn } from '../lib/isbn'
 import { todayLocal } from '../lib/readDate'
 import { getGoogleBooksKey } from '../lib/settingsRepo'
-import type { Book, BookDraft, Edition } from '../lib/types'
+import type { Book, BookDraft, BookStatus, Edition } from '../lib/types'
 
 type Step =
   | { kind: 'start' }
@@ -36,8 +36,13 @@ const GOOGLE_MESSAGES: Record<GoogleBooksErrorKind, string> = {
   other: 'Non riesco a contattare Google Books. Riprova o inserisci il libro a mano.',
 }
 
+const listPath = (status: BookStatus) => (status === 'wishlist' ? '/?lista=wishlist' : '/')
+
 export default function AddBook() {
   const navigate = useNavigate()
+  // Si arriva dalla sezione "Letti" o dalla wishlist: la scheda parte da lì, ma si può cambiare.
+  const [params] = useSearchParams()
+  const target: BookStatus = params.get('lista') === 'wishlist' ? 'wishlist' : 'read'
   const { userId } = useAuth()
   const [photo, setPhoto] = useState<File | null>(null)
   const [step, setStep] = useState<Step>({ kind: 'start' })
@@ -107,7 +112,7 @@ export default function AddBook() {
         const full = await completeEdition(editions[0], key)
         if (!stillWanted()) return
         // L'ISBN letto dal libro vale più di quello, a volte assente, del catalogo.
-        openForm({ ...draftFromEdition(full, todayLocal()), isbn: parsed.isbn13 })
+        openForm({ ...draftFromEdition(full, todayLocal(), target), isbn: parsed.isbn13 })
       } else {
         setStep({ kind: 'editions', editions, isbn: parsed.isbn13 })
       }
@@ -125,7 +130,7 @@ export default function AddBook() {
       // Se la chiave non si legge si apre comunque la scheda con i dati della ricerca.
     }
     if (searchRun.current !== mine) return
-    const draft = draftFromEdition(full, todayLocal())
+    const draft = draftFromEdition(full, todayLocal(), target)
     openForm(isbn ? { ...draft, isbn } : draft)
   }
 
@@ -176,19 +181,18 @@ export default function AddBook() {
         return
       }
     }
-    navigate('/')
+    // Si torna alla lista in cui il libro è finito, che può non essere quella di partenza.
+    navigate(listPath(draft.status))
   }
 
-  const isDuplicate =
-    step.kind === 'form' &&
-    step.draft.isbn !== null &&
-    existing.some((book) => book.isbn === step.draft.isbn)
+  const draftIsbn = step.kind === 'form' ? step.draft.isbn : null
+  const duplicate = draftIsbn ? existing.find((book) => book.isbn === draftIsbn) : undefined
 
   return (
     <main className="screen add-book">
       <header className="topbar">
         {step.kind === 'start' || step.kind === 'saved-without-photo' ? (
-          <Link to="/" className="back-link">
+          <Link to={listPath(target)} className="back-link">
             {step.kind === 'start' ? 'Annulla' : 'Libreria'}
           </Link>
         ) : (
@@ -275,7 +279,7 @@ export default function AddBook() {
                   <button
                     type="button"
                     className="button"
-                    onClick={() => openForm({ ...emptyDraft(todayLocal()), isbn: problem.manualIsbn ?? null })}
+                    onClick={() => openForm({ ...emptyDraft(todayLocal(), target), isbn: problem.manualIsbn ?? null })}
                   >
                     Inserisci a mano con questo ISBN
                   </button>
@@ -284,7 +288,7 @@ export default function AddBook() {
             </div>
           )}
 
-          <button type="button" className="button button-quiet" onClick={() => openForm(emptyDraft(todayLocal()))}>
+          <button type="button" className="button button-quiet" onClick={() => openForm(emptyDraft(todayLocal(), target))}>
             Inserisci a mano
           </button>
         </div>
@@ -300,7 +304,13 @@ export default function AddBook() {
 
       {step.kind === 'form' && (
         <div className="stack">
-          {isDuplicate && <p className="message message-warn">Questo libro è già nella tua libreria.</p>}
+          {duplicate && (
+            <p className="message message-warn">
+              {duplicate.status === 'wishlist'
+                ? 'Questo libro è già nella tua wishlist.'
+                : 'Questo libro è già tra i tuoi libri letti.'}
+            </p>
+          )}
           <BookForm initial={step.draft} onSubmit={save} submitLabel="Salva" onPickCover={setPhoto} />
         </div>
       )}

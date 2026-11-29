@@ -3,11 +3,28 @@ import type { Book } from './types'
 
 export type YearGroup = { year: number; books: Book[] }
 
-/** Anni dal più recente; dentro ogni anno i libri dal più recente, a parità di data l'ultimo inserito. */
+/** I libri letti. Quelli salvati prima che esistesse la wishlist non hanno lo stato e valgono come letti. */
+export function readBooks(books: Book[]): Book[] {
+  return books.filter((book) => book.status !== 'wishlist')
+}
+
+/** I libri che si vogliono leggere, dall'ultimo inserito. */
+export function wishlistBooks(books: Book[]): Book[] {
+  return books
+    .filter((book) => book.status === 'wishlist')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+}
+
+type DatedBook = Book & { readDate: string }
+
+/**
+ * Anni dal più recente; dentro ogni anno i libri dal più recente, a parità di data l'ultimo inserito.
+ * I libri senza data di lettura (wishlist) non compaiono.
+ */
 export function groupByYear(books: Book[]): YearGroup[] {
-  const sorted = [...books].sort(
-    (a, b) => b.readDate.localeCompare(a.readDate) || b.createdAt.localeCompare(a.createdAt),
-  )
+  const sorted = readBooks(books)
+    .filter((book): book is DatedBook => Boolean(book.readDate))
+    .sort((a, b) => b.readDate.localeCompare(a.readDate) || b.createdAt.localeCompare(a.createdAt))
   const groups: YearGroup[] = []
   for (const book of sorted) {
     const year = readYear(book.readDate)

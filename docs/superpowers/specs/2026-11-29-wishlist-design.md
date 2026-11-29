@@ -19,9 +19,18 @@ vengono finiti, senza reinserirli.
 - La ricerca cerca nella sezione aperta. L'avviso di libro già presente dice in quale lista si trova.
   Il backup contiene entrambe le liste.
 
+## Prezzo e dove comprarlo (aggiunti dall'utente dopo l'approvazione)
+
+- I libri in wishlist hanno due campi facoltativi in più: **Prezzo** (in euro) e **Dove comprarlo**
+  (testo libero: una libreria, oppure un indirizzo web che nella scheda diventa un collegamento).
+- Si compilano a mano. Scelta mia: non li precompilo da Google Books, che conosce solo il prezzo
+  dell'eventuale ebook, non quello del libro di carta.
+- Scelta mia: nella scheda compaiono solo per i libri in wishlist; passando il libro tra i letti i
+  valori restano salvati ma non si mostrano più.
+
 ## Non obiettivi
 
-Priorità o ordinamento manuale, prezzo, dove comprare, una terza lista "lo sto leggendo".
+Priorità o ordinamento manuale, totale della spesa, una terza lista "lo sto leggendo".
 
 ## Approcci
 
@@ -47,6 +56,8 @@ Va eseguito dall'utente prima di usare la nuova versione:
 ```sql
 alter table public.books add column if not exists status text not null default 'read';
 alter table public.books alter column read_date drop not null;
+alter table public.books add column if not exists price numeric(8,2);
+alter table public.books add column if not exists where_to_buy text;
 ```
 
 Lo script completo aggiunge anche i vincoli: `status` ammette solo i due valori, e un libro letto

@@ -1,11 +1,13 @@
 import { withStatus } from './dbError'
 import { COVERS_BUCKET, getSupabase } from './supabase'
-import type { Book, BookDraft, Edition, ReadPrecision } from './types'
+import type { Book, BookDraft, BookStatus, Edition, ReadPrecision } from './types'
 
 type Row = Record<string, unknown>
 
-export function emptyDraft(today: string): BookDraft {
+/** Una scheda vuota. Per la wishlist la data di lettura non c'è. */
+export function emptyDraft(today: string, status: BookStatus = 'read'): BookDraft {
   return {
+    status,
     title: '',
     subtitle: null,
     authors: '',
@@ -19,16 +21,18 @@ export function emptyDraft(today: string): BookDraft {
     dimensions: null,
     description: '',
     note: '',
-    readDate: today,
+    readDate: status === 'wishlist' ? null : today,
     readPrecision: 'day',
     coverUrl: null,
     coverPath: null,
+    price: null,
+    whereToBuy: null,
   }
 }
 
-export function draftFromEdition(edition: Edition, today: string): BookDraft {
+export function draftFromEdition(edition: Edition, today: string, status: BookStatus = 'read'): BookDraft {
   return {
-    ...emptyDraft(today),
+    ...emptyDraft(today, status),
     title: edition.title,
     subtitle: edition.subtitle,
     authors: edition.authors,
@@ -48,6 +52,7 @@ export function draftFromEdition(edition: Edition, today: string): BookDraft {
 /** Solo le colonne che l'utente scrive: id, user_id e date tecniche le gestisce il database. */
 export function toRow(draft: BookDraft): Row {
   return {
+    status: draft.status,
     title: draft.title,
     subtitle: draft.subtitle,
     authors: draft.authors,
@@ -61,19 +66,29 @@ export function toRow(draft: BookDraft): Row {
     dimensions: draft.dimensions,
     description: draft.description,
     note: draft.note,
-    read_date: draft.readDate,
+    // Un libro in wishlist non ha una data di lettura, qualunque cosa ci sia nella scheda.
+    read_date: draft.status === 'wishlist' ? null : draft.readDate,
     read_precision: draft.readPrecision,
     cover_url: draft.coverUrl,
     cover_path: draft.coverPath,
+    price: draft.price,
+    where_to_buy: draft.whereToBuy,
   }
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 const optionalText = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+// Le colonne numeric di Postgres arrivano come numero o, a seconda dei casi, come testo.
+const optionalNumber = (value: unknown): number | null => {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value
+  return typeof number === 'number' && Number.isFinite(number) ? number : null
+}
 
 export function fromRow(row: Row): Book {
   return {
     id: text(row.id),
+    // Le righe salvate prima che esistesse la wishlist non hanno lo stato: sono libri letti.
+    status: row.status === 'wishlist' ? 'wishlist' : 'read',
     title: text(row.title),
     subtitle: optionalText(row.subtitle),
     authors: text(row.authors),
@@ -87,10 +102,12 @@ export function fromRow(row: Row): Book {
     dimensions: optionalText(row.dimensions),
     description: text(row.description),
     note: text(row.note),
-    readDate: text(row.read_date),
+    readDate: optionalText(row.read_date),
     readPrecision: (text(row.read_precision) || 'day') as ReadPrecision,
     coverUrl: optionalText(row.cover_url),
     coverPath: optionalText(row.cover_path),
+    price: optionalNumber(row.price),
+    whereToBuy: optionalText(row.where_to_buy),
     createdAt: text(row.created_at),
     updatedAt: text(row.updated_at),
   }
@@ -103,7 +120,7 @@ export async function listBooks(): Promise<Book[]> {
   const { data, error, status } = await getSupabase()
     .from('books')
     .select('*')
-    .order('read_date', { ascending: false })
+    .order('read_date', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
   if (error) throw withStatus(error, status)
   return (data ?? []).map(fromRow)

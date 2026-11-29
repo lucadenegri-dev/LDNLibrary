@@ -23,8 +23,12 @@ export type Edition = {
   coverUrl: string | null
 }
 
+/** In quale delle due liste sta il libro. */
+export type BookStatus = 'read' | 'wishlist'
+
 /** I dati di un libro che l'utente può scrivere. */
 export type BookDraft = {
+  status: BookStatus
   title: string
   subtitle: string | null
   authors: string
@@ -38,13 +42,17 @@ export type BookDraft = {
   dimensions: string | null
   description: string
   note: string
-  /** 'AAAA-MM-GG'; con precisione mese o anno le parti mancanti valgono 01. */
-  readDate: string
+  /** 'AAAA-MM-GG'; con precisione mese o anno le parti mancanti valgono 01. Null per i libri in wishlist. */
+  readDate: string | null
   readPrecision: ReadPrecision
   /** Link alla copertina di Google Books. */
   coverUrl: string | null
   /** Percorso della foto caricata dall'utente; se presente ha la precedenza su coverUrl. */
   coverPath: string | null
+  /** In euro. Si usa per i libri in wishlist. */
+  price: number | null
+  /** Testo libero: una libreria oppure un indirizzo web. Si usa per i libri in wishlist. */
+  whereToBuy: string | null
 }
 
 export type Book = BookDraft & { id: string; createdAt: string; updatedAt: string }

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { deleteBook, emptyDraft, getBook, updateBook } from '../lib/booksRepo'
 import { claimBooksCache, saveBooksCache } from '../lib/cache'
@@ -12,6 +12,10 @@ vi.mock('../lib/booksRepo', async (original) => ({
   getBook: vi.fn(),
   updateBook: vi.fn(),
   deleteBook: vi.fn(),
+}))
+vi.mock('../lib/readDate', async (original) => ({
+  ...(await original<typeof import('../lib/readDate')>()),
+  todayLocal: () => '2026-11-29',
 }))
 vi.mock('../lib/covers', async (original) => ({
   ...(await original<typeof import('../lib/covers')>()),
@@ -228,5 +232,104 @@ describe('dati del libro nella scheda', () => {
     open({ ...rosa, language: 'xx-zz' })
     await screen.findByRole('heading', { name: 'Il nome della rosa' })
     expect(valueOf('Lingua')).toBeTruthy()
+  })
+})
+
+describe('libro in wishlist', () => {
+  const wished: Book = {
+    ...rosa,
+    status: 'wishlist',
+    readDate: null,
+    price: 12.5,
+    whereToBuy: 'Libreria sotto casa',
+    createdAt: new Date(2026, 10, 20, 12, 0).toISOString(),
+  }
+  const valueOf = (label: string) => screen.getByText(label).nextElementSibling
+
+  test('mostra da quando è in wishlist e il bottone, non una data di lettura', async () => {
+    open(wished)
+    expect(await screen.findByText('In wishlist dal 20 novembre 2026')).toBeInTheDocument()
+    // La nota del libro di prova comincia per "Letto in…": qui si cerca solo la frase con la data.
+    expect(screen.queryByText(/^Letto (il|l'|a|ad|nel) /)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "L'ho letto" })).toBeInTheDocument()
+  })
+
+  test('mostra prezzo e dove comprarlo', async () => {
+    open(wished)
+    await screen.findByRole('heading', { name: 'Il nome della rosa' })
+    expect(valueOf('Prezzo')).toHaveTextContent('12,50 €')
+    expect(valueOf('Dove comprarlo')).toHaveTextContent('Libreria sotto casa')
+    expect(screen.queryByRole('link', { name: 'Libreria sotto casa' })).not.toBeInTheDocument()
+  })
+
+  test('dove comprarlo scritto come indirizzo web diventa un collegamento', async () => {
+    open({ ...wished, whereToBuy: 'https://www.ibs.it/libro' })
+    const link = await screen.findByRole('link', { name: 'https://www.ibs.it/libro' })
+    expect(link).toHaveAttribute('href', 'https://www.ibs.it/libro')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
+  test('il ritorno porta alla wishlist', async () => {
+    open(wished)
+    await screen.findByRole('heading', { name: 'Il nome della rosa' })
+    expect(screen.getByRole('link', { name: 'Libreria' })).toHaveAttribute('href', '/?lista=wishlist')
+  })
+
+  test('"L’ho letto": salva tra i letti con la data di oggi e la scheda lo mostra', async () => {
+    open(wished)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: "L'ho letto" }))
+    expect(screen.getByLabelText('Giorno')).toHaveValue('2026-11-29')
+    expect(updateBook).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Conferma' }))
+    await waitFor(() => expect(updateBook).toHaveBeenCalled())
+    expect(vi.mocked(updateBook).mock.calls[0][0]).toBe('b1')
+    expect(vi.mocked(updateBook).mock.calls[0][1]).toMatchObject({
+      status: 'read',
+      readDate: '2026-11-29',
+      readPrecision: 'day',
+      title: 'Il nome della rosa',
+      price: 12.5,
+    })
+    expect(await screen.findByText('Letto il 29 novembre 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "L'ho letto" })).not.toBeInTheDocument()
+  })
+
+  test('"L’ho letto" con un’altra data', async () => {
+    open(wished)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: "L'ho letto" }))
+    fireEvent.change(screen.getByLabelText('Giorno'), { target: { value: '2026-11-25' } })
+    await user.click(screen.getByRole('button', { name: 'Conferma' }))
+    await waitFor(() => expect(updateBook).toHaveBeenCalled())
+    expect(vi.mocked(updateBook).mock.calls[0][1]).toMatchObject({ status: 'read', readDate: '2026-11-25' })
+  })
+
+  test('"Annulla" non salva nulla', async () => {
+    open(wished)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: "L'ho letto" }))
+    await user.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(updateBook).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: "L'ho letto" })).toBeInTheDocument()
+  })
+
+  test('se il salvataggio fallisce il libro resta in wishlist e l’errore si vede', async () => {
+    vi.mocked(updateBook).mockRejectedValue(new TypeError('Failed to fetch'))
+    open(wished)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: "L'ho letto" }))
+    await user.click(screen.getByRole('button', { name: 'Conferma' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Non riesco a raggiungere il database.')
+    expect(screen.queryByText(/^Letto il/)).not.toBeInTheDocument()
+  })
+
+  test('un libro letto non mostra prezzo, dove comprarlo né il bottone, e torna ai letti', async () => {
+    open({ ...rosa, price: 12.5, whereToBuy: 'Libreria sotto casa' })
+    await screen.findByRole('heading', { name: 'Il nome della rosa' })
+    expect(screen.queryByText('Prezzo')).not.toBeInTheDocument()
+    expect(screen.queryByText('Dove comprarlo')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "L'ho letto" })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Libreria' })).toHaveAttribute('href', '/')
   })
 })

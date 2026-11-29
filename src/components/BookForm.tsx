@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { classifyError, problemMessage } from '../lib/errors'
-import type { BookDraft } from '../lib/types'
+import { parsePrice, priceInputText } from '../lib/price'
+import { todayLocal } from '../lib/readDate'
+import type { BookDraft, BookStatus } from '../lib/types'
 import Cover from './Cover'
 import ReadDateField from './ReadDateField'
 
@@ -29,7 +31,15 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
   const [pageCount, setPageCount] = useState(initial.pageCount === null ? '' : String(initial.pageCount))
   const [description, setDescription] = useState(initial.description)
   const [note, setNote] = useState(initial.note)
-  const [read, setRead] = useState({ date: initial.readDate, precision: initial.readPrecision })
+  const statusGroup = useId()
+  const [status, setStatus] = useState<BookStatus>(initial.status)
+  // La data resta in memoria anche mentre il libro è in wishlist: tornando a "L'ho letto" si ritrova.
+  const [read, setRead] = useState({
+    date: initial.readDate ?? todayLocal(),
+    precision: initial.readPrecision,
+  })
+  const [priceText, setPriceText] = useState(priceInputText(initial.price))
+  const [whereToBuy, setWhereToBuy] = useState(initial.whereToBuy ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // I dati dell'edizione arrivano già compilati dal catalogo: restano chiusi finché non servono.
@@ -56,9 +66,15 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
       setError('Il titolo è obbligatorio.')
       return
     }
+    const price = status === 'wishlist' ? parsePrice(priceText) : initial.price
+    if (price === 'invalid') {
+      setError('Il prezzo non è un numero valido.')
+      return
+    }
     const pages = Number.parseInt(pageCount, 10)
     const draft: BookDraft = {
       ...initial,
+      status,
       title: title.trim(),
       subtitle: orNull(subtitle),
       categories: orNull(categories),
@@ -70,8 +86,11 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
       pageCount: Number.isFinite(pages) && pages > 0 ? pages : null,
       description: description.trim(),
       note: note.trim(),
-      readDate: read.date,
+      readDate: status === 'wishlist' ? null : read.date,
       readPrecision: read.precision,
+      // Prezzo e dove comprarlo si modificano solo in wishlist; per un libro letto restano com'erano.
+      price,
+      whereToBuy: status === 'wishlist' ? orNull(whereToBuy) : initial.whereToBuy,
     }
     setBusy(true)
     setError(null)
@@ -114,7 +133,54 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
         </div>
       </div>
 
-      <ReadDateField value={read} onChange={setRead} />
+      <fieldset className="field">
+        <legend>Stato</legend>
+        <div className="segmented">
+          {(
+            [
+              ['read', "L'ho letto"],
+              ['wishlist', 'Lo voglio leggere'],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name={statusGroup}
+                checked={status === value}
+                onChange={() => setStatus(value)}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {status === 'read' ? (
+        <ReadDateField value={read} onChange={setRead} />
+      ) : (
+        <div className="wishlist-fields">
+          <label className="field">
+            <span>Prezzo</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="€"
+              value={priceText}
+              onChange={(e) => setPriceText(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>Dove comprarlo</span>
+            <input
+              type="text"
+              placeholder="Una libreria o un indirizzo web"
+              autoCapitalize="none"
+              value={whereToBuy}
+              onChange={(e) => setWhereToBuy(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
 
       <label className="field">
         <span>Descrizione</span>

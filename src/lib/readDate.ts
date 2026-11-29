@@ -51,3 +51,12 @@ export function readSentence(date: string, precision: ReadPrecision): string {
   const dayText = day === 1 ? 'il 1º' : day === 8 || day === 11 ? `l'${day}` : `il ${day}`
   return `Letto ${dayText} ${monthName(month)} ${year}`
 }
+
+/** "In wishlist dal 20 novembre 2026", dal momento in cui il libro è stato inserito (un istante, non una data). */
+export function wishlistSince(createdAt: string): string {
+  const added = new Date(createdAt)
+  if (createdAt === '' || Number.isNaN(added.getTime())) return 'In wishlist'
+  const day = added.getDate()
+  const from = day === 1 ? 'dal 1º' : day === 8 || day === 11 ? `dall'${day}` : `dal ${day}`
+  return `In wishlist ${from} ${monthName(added.getMonth() + 1)} ${added.getFullYear()}`
+}

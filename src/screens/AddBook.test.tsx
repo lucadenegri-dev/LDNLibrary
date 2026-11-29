@@ -155,7 +155,7 @@ test('libro già presente: avviso ma si può salvare', async () => {
   vi.mocked(listBooks).mockResolvedValue([saved({ id: 'vecchio', isbn: '9788845207051' })])
   renderScreen(<AddBook />)
   const user = await typeIsbn('9788845207051')
-  expect(await screen.findByText('Questo libro è già nella tua libreria.')).toBeInTheDocument()
+  expect(await screen.findByText('Questo libro è già tra i tuoi libri letti.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Salva' }))
   await waitFor(() => expect(createBook).toHaveBeenCalled())
 })
@@ -304,5 +304,61 @@ describe('dati completi dell’edizione', () => {
     const user = await typeIsbn('978-88-452-0705-1')
     await user.click(await screen.findByRole('button', { name: /La nave di Teseo, 2018/ }))
     expect(await screen.findByLabelText('ISBN')).toHaveValue('9788845207051')
+  })
+})
+
+describe('aggiunta alla wishlist', () => {
+  const fromWishlist = { route: '/aggiungi?lista=wishlist', path: '/aggiungi' }
+
+  test('dalla wishlist la scheda parte da "Lo voglio leggere", salva senza data e torna alla wishlist', async () => {
+    renderScreen(<AddBook />, fromWishlist)
+    const user = await typeIsbn('9788845207051')
+    expect(await screen.findByRole('radio', { name: 'Lo voglio leggere' })).toBeChecked()
+    expect(screen.queryByLabelText('Giorno')).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Prezzo'), '14')
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/?lista=wishlist'))
+    expect(vi.mocked(createBook).mock.calls[0][0]).toMatchObject({
+      status: 'wishlist',
+      readDate: null,
+      price: 14,
+      title: 'Il nome della rosa',
+    })
+  })
+
+  test('dai letti la scheda parte da "L’ho letto" e torna ai letti', async () => {
+    renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+    const user = await typeIsbn('9788845207051')
+    expect(await screen.findByRole('radio', { name: "L'ho letto" })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/'))
+  })
+
+  test('scelta cambiata nella scheda: si torna alla lista in cui è finito il libro', async () => {
+    renderScreen(<AddBook />, { route: '/aggiungi', path: '/aggiungi' })
+    const user = await typeIsbn('9788845207051')
+    await user.click(await screen.findByRole('radio', { name: 'Lo voglio leggere' }))
+    await user.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/?lista=wishlist'))
+  })
+
+  test('inserimento a mano dalla wishlist parte anch’esso da "Lo voglio leggere"', async () => {
+    renderScreen(<AddBook />, fromWishlist)
+    await userEvent.click(screen.getByRole('button', { name: 'Inserisci a mano' }))
+    expect(screen.getByRole('radio', { name: 'Lo voglio leggere' })).toBeChecked()
+  })
+
+  test('libro già in wishlist: l’avviso dice in quale lista', async () => {
+    vi.mocked(listBooks).mockResolvedValue([
+      saved({ id: 'w', isbn: '9788845207051', status: 'wishlist', readDate: null }),
+    ])
+    renderScreen(<AddBook />)
+    await typeIsbn('9788845207051')
+    expect(await screen.findByText('Questo libro è già nella tua wishlist.')).toBeInTheDocument()
+  })
+
+  test('"Annulla" dalla wishlist riporta alla wishlist', () => {
+    renderScreen(<AddBook />, fromWishlist)
+    expect(screen.getByRole('link', { name: 'Annulla' })).toHaveAttribute('href', '/?lista=wishlist')
   })
 })

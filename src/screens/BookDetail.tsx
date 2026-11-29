@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import BookForm from '../components/BookForm'
@@ -8,10 +8,12 @@ import { deleteBook, getBook, updateBook } from '../lib/booksRepo'
 import { loadBooksCache } from '../lib/cache'
 import { coverSources, removeCover, uploadCover } from '../lib/covers'
 import { classifyError, problemMessage, type ProblemKind } from '../lib/errors'
-import { readSentence } from '../lib/readDate'
-import type { Book, BookDraft } from '../lib/types'
+import { formatPrice, isWebLink } from '../lib/price'
+import { readSentence, todayLocal, wishlistSince } from '../lib/readDate'
+import type { Book, BookDraft, ReadPrecision } from '../lib/types'
+import ReadDateField from '../components/ReadDateField'
 
-type Mode = 'view' | 'edit' | 'confirm-delete'
+type Mode = 'view' | 'edit' | 'confirm-delete' | 'mark-read'
 
 /** 'it' → 'Italiano'. Un codice che il dispositivo non conosce resta scritto com'è. */
 function languageName(code: string | null): string | null {
@@ -37,6 +39,12 @@ export default function BookDetail() {
   const [photo, setPhoto] = useState<File | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [finished, setFinished] = useState<{ date: string; precision: ReadPrecision }>({
+    date: todayLocal(),
+    precision: 'day',
+  })
+  const [markError, setMarkError] = useState<string | null>(null)
+  const [marking, setMarking] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -85,21 +93,44 @@ export default function BookDetail() {
     setMode('view')
   }
 
+  /** "L'ho letto": il libro passa dalla wishlist ai letti con la data scelta. */
+  async function markAsRead() {
+    if (!book) return
+    setMarking(true)
+    setMarkError(null)
+    try {
+      const updated = await updateBook(book.id, {
+        ...book,
+        status: 'read',
+        readDate: finished.date,
+        readPrecision: finished.precision,
+      })
+      setBook(updated)
+      setMode('view')
+    } catch (err) {
+      setMarkError(problemMessage(classifyError(err, navigator.onLine)))
+    } finally {
+      setMarking(false)
+    }
+  }
+
   async function confirmDelete() {
     if (!book) return
     setDeleting(true)
     setDeleteError(null)
     try {
       await deleteBook(book.id)
-      navigate('/')
+      navigate(book.status === 'wishlist' ? '/?lista=wishlist' : '/')
     } catch (err) {
       setDeleteError(problemMessage(classifyError(err, navigator.onLine)))
       setDeleting(false)
     }
   }
 
+  // Si torna alla sezione a cui il libro appartiene.
+  const inWishlist = book?.status === 'wishlist'
   const back = (
-    <Link to="/" className="back-link">
+    <Link to={inWishlist ? '/?lista=wishlist' : '/'} className="back-link">
       Libreria
     </Link>
   )
@@ -153,16 +184,32 @@ export default function BookDetail() {
 
   const edition = [book.publisher, book.publishedDate?.slice(0, 4)].filter(Boolean).join(', ')
   const readOnly = problem !== null
+  const whereToBuy = book.whereToBuy
   // Solo le righe che hanno un valore: un dato mancante non lascia un'etichetta vuota.
-  const facts = [
-    ['Editore', book.publisher],
-    ['Anno di pubblicazione', book.publishedDate],
-    ['Pagine', book.pageCount === null ? null : String(book.pageCount)],
-    ['Lingua', languageName(book.language)],
-    ['ISBN', book.isbn],
-    ['Categoria', book.categories],
-    ['Dimensioni', book.dimensions],
-  ].filter((fact): fact is [string, string] => Boolean(fact[1]))
+  const facts: { label: string; value: ReactNode }[] = [
+    // Prezzo e dove comprarlo servono finché il libro è da comprare.
+    { label: 'Prezzo', value: inWishlist && book.price !== null ? formatPrice(book.price) : null },
+    {
+      label: 'Dove comprarlo',
+      value:
+        inWishlist && whereToBuy ? (
+          isWebLink(whereToBuy) ? (
+            <a href={whereToBuy.trim()} target="_blank" rel="noopener noreferrer">
+              {whereToBuy}
+            </a>
+          ) : (
+            whereToBuy
+          )
+        ) : null,
+    },
+    { label: 'Editore', value: book.publisher },
+    { label: 'Anno di pubblicazione', value: book.publishedDate },
+    { label: 'Pagine', value: book.pageCount === null ? null : String(book.pageCount) },
+    { label: 'Lingua', value: languageName(book.language) },
+    { label: 'ISBN', value: book.isbn },
+    { label: 'Categoria', value: book.categories },
+    { label: 'Dimensioni', value: book.dimensions },
+  ].filter((fact) => Boolean(fact.value))
 
   return (
     <main className="screen book-detail">
@@ -177,7 +224,44 @@ export default function BookDetail() {
       {book.subtitle && <p className="detail-subtitle">{book.subtitle}</p>}
       {book.authors && <p className="detail-authors">{book.authors}</p>}
       {edition && <p className="muted">{edition}</p>}
-      <p className="detail-read">{readSentence(book.readDate, book.readPrecision)}</p>
+      {inWishlist ? (
+        <>
+          <p className="detail-read">{wishlistSince(book.createdAt)}</p>
+          {mode === 'mark-read' ? (
+            <div className="mark-read stack">
+              <ReadDateField value={finished} onChange={setFinished} />
+              {markError && (
+                <p role="alert" className="message message-error">
+                  {markError}
+                </p>
+              )}
+              <div className="row">
+                <button type="button" className="button button-primary" disabled={marking} onClick={markAsRead}>
+                  Conferma
+                </button>
+                <button type="button" className="button" disabled={marking} onClick={() => setMode('view')}>
+                  Annulla
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="button button-primary mark-read-button"
+              disabled={readOnly}
+              onClick={() => {
+                setFinished({ date: todayLocal(), precision: 'day' })
+                setMarkError(null)
+                setMode('mark-read')
+              }}
+            >
+              L'ho letto
+            </button>
+          )}
+        </>
+      ) : (
+        book.readDate && <p className="detail-read">{readSentence(book.readDate, book.readPrecision)}</p>
+      )}
 
       {book.note && (
         <section className="detail-section detail-note">
@@ -197,10 +281,10 @@ export default function BookDetail() {
         <section className="detail-section">
           <h2>Dati del libro</h2>
           <dl className="facts">
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+            {facts.map((fact) => (
+              <div key={fact.label}>
+                <dt>{fact.label}</dt>
+                <dd>{fact.value}</dd>
               </div>
             ))}
           </dl>

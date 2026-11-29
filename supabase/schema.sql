@@ -16,7 +16,7 @@ create table if not exists public.books (
   google_volume_id text,
   description      text not null default '',
   note             text not null default '',
-  read_date        date not null,
+  read_date        date,
   read_precision   text not null default 'day'
                    check (read_precision in ('day', 'month', 'year')),
   cover_url        text,
@@ -29,6 +29,25 @@ create table if not exists public.books (
 alter table public.books add column if not exists subtitle   text;
 alter table public.books add column if not exists categories text;
 alter table public.books add column if not exists dimensions text;
+
+-- Wishlist: ogni libro è tra i letti ('read') oppure tra quelli da leggere ('wishlist').
+-- Un libro in wishlist non ha data di lettura e può avere prezzo e dove comprarlo.
+alter table public.books add column if not exists status text not null default 'read';
+alter table public.books alter column read_date drop not null;
+alter table public.books add column if not exists price numeric(8,2);
+alter table public.books add column if not exists where_to_buy text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'books_status_check') then
+    alter table public.books
+      add constraint books_status_check check (status in ('read', 'wishlist'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'books_read_date_check') then
+    alter table public.books
+      add constraint books_read_date_check check (status = 'wishlist' or read_date is not null);
+  end if;
+end $$;
 
 create index if not exists books_user_read_date_idx
   on public.books (user_id, read_date desc);

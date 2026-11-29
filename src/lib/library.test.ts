@@ -1,5 +1,5 @@
 import { emptyDraft } from './booksRepo'
-import { filterBooks, groupByYear } from './library'
+import { filterBooks, groupByYear, readBooks, wishlistBooks } from './library'
 import type { Book } from './types'
 
 const book = (id: string, patch: Partial<Book>): Book => ({
@@ -51,4 +51,26 @@ test('filtro senza maiuscole né accenti, su titolo e autore', () => {
   expect(filterBooks(books, '')).toHaveLength(2)
   expect(filterBooks(books, '   ')).toHaveLength(2)
   expect(filterBooks(books, 'zzz')).toEqual([])
+})
+
+describe('letti e wishlist', () => {
+  const letto = book('letto', { readDate: '2026-01-01' })
+  const vecchio = { ...book('vecchio', { readDate: '2025-01-01' }), status: undefined } as unknown as Book
+  const desiderato = book('d1', { status: 'wishlist', readDate: null, createdAt: '2026-11-01T10:00:00Z' })
+  const appenaAggiunto = book('d2', { status: 'wishlist', readDate: null, createdAt: '2026-11-20T10:00:00Z' })
+  const tutti = [letto, desiderato, vecchio, appenaAggiunto]
+
+  test('readBooks tiene i letti, compresi i libri salvati prima che esistesse lo stato', () => {
+    expect(readBooks(tutti).map((b) => b.id)).toEqual(['letto', 'vecchio'])
+  })
+
+  test('wishlistBooks: solo la wishlist, ultimo inserito per primo', () => {
+    expect(wishlistBooks(tutti).map((b) => b.id)).toEqual(['d2', 'd1'])
+  })
+
+  test('groupByYear ignora i libri senza data: nessun anno fantasma', () => {
+    const groups = groupByYear(tutti)
+    expect(groups.map((g) => g.year)).toEqual([2026, 2025])
+    expect(groups.flatMap((g) => g.books.map((b) => b.id))).toEqual(['letto', 'vecchio'])
+  })
 })

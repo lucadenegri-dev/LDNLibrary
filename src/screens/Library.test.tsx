@@ -115,3 +115,89 @@ test('accanto a ogni anno dice quanti libri contiene', async () => {
   expect(within(screen.getByRole('region', { name: '2026' })).getByText('2 libri')).toBeInTheDocument()
   expect(within(screen.getByRole('region', { name: '2025' })).getByText('1 libro')).toBeInTheDocument()
 })
+
+describe('letti e wishlist', () => {
+  const barone = book('w1', {
+    status: 'wishlist',
+    readDate: null,
+    title: 'Il barone rampante',
+    authors: 'Italo Calvino',
+    createdAt: '2026-11-01T10:00:00Z',
+  })
+  const gattopardo = book('w2', {
+    status: 'wishlist',
+    readDate: null,
+    title: 'Il Gattopardo',
+    authors: 'Giuseppe Tomasi di Lampedusa',
+    createdAt: '2026-11-20T10:00:00Z',
+  })
+  const wishlist = { route: '/?lista=wishlist' }
+
+  test('due sezioni, con quella aperta segnalata', async () => {
+    mockedList.mockResolvedValue([rosa, barone])
+    renderScreen(<Library />)
+    await screen.findByRole('link', { name: /Il nome della rosa/ })
+    expect(screen.getByRole('link', { name: 'Letti' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Letti' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('href', '/?lista=wishlist')
+    expect(screen.getByRole('link', { name: 'Wishlist' })).not.toHaveAttribute('aria-current')
+  })
+
+  test('i letti non mostrano i libri della wishlist', async () => {
+    mockedList.mockResolvedValue([rosa, barone])
+    renderScreen(<Library />)
+    await screen.findByRole('link', { name: /Il nome della rosa/ })
+    expect(screen.queryByRole('link', { name: /barone/ })).not.toBeInTheDocument()
+  })
+
+  test('la wishlist mostra solo i suoi libri, senza anni, dall’ultimo aggiunto', async () => {
+    mockedList.mockResolvedValue([rosa, barone, gattopardo])
+    renderScreen(<Library />, wishlist)
+    await screen.findByRole('link', { name: /barone/ })
+    expect(screen.queryByRole('link', { name: /Il nome della rosa/ })).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
+    const titles = screen.getAllByRole('link', { name: /Calvino|Lampedusa/ }).map((a) => a.getAttribute('aria-label'))
+    expect(titles).toEqual(['Il Gattopardo, Giuseppe Tomasi di Lampedusa', 'Il barone rampante, Italo Calvino'])
+    expect(screen.getByRole('link', { name: 'Wishlist' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  test('wishlist vuota: invito ad aggiungere, anche se ci sono libri letti', async () => {
+    mockedList.mockResolvedValue([rosa])
+    renderScreen(<Library />, wishlist)
+    expect(
+      await screen.findByText('La wishlist è vuota. Tocca + per aggiungere un libro che vuoi leggere.'),
+    ).toBeInTheDocument()
+  })
+
+  test('letti vuoti ma wishlist piena: l’invito dei letti compare lo stesso', async () => {
+    mockedList.mockResolvedValue([barone])
+    renderScreen(<Library />)
+    expect(await screen.findByText('Ancora nessun libro. Tocca + per aggiungere il primo.')).toBeInTheDocument()
+  })
+
+  test('dalla wishlist il + aggiunge alla wishlist', async () => {
+    mockedList.mockResolvedValue([barone])
+    renderScreen(<Library />, wishlist)
+    expect(await screen.findByRole('link', { name: 'Aggiungi un libro' })).toHaveAttribute(
+      'href',
+      '/aggiungi?lista=wishlist',
+    )
+  })
+
+  test('la ricerca cerca nella sezione aperta', async () => {
+    mockedList.mockResolvedValue([rosa, barone, gattopardo])
+    renderScreen(<Library />, wishlist)
+    await screen.findByRole('link', { name: /barone/ })
+    await userEvent.type(screen.getByRole('searchbox'), 'il')
+    expect(screen.getByRole('link', { name: /barone/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Il nome della rosa/ })).not.toBeInTheDocument()
+    await userEvent.type(screen.getByRole('searchbox'), ' gatto')
+    expect(screen.queryByRole('link', { name: /barone/ })).not.toBeInTheDocument()
+  })
+
+  test('i libri della wishlist portano alla loro scheda', async () => {
+    mockedList.mockResolvedValue([barone])
+    renderScreen(<Library />, wishlist)
+    expect(await screen.findByRole('link', { name: /barone/ })).toHaveAttribute('href', '/libro/w1')
+  })
+})

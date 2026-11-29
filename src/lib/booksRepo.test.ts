@@ -2,6 +2,9 @@ import { draftFromEdition, emptyDraft, fromRow, toRow } from './booksRepo'
 import type { BookDraft, Edition } from './types'
 
 const draft: BookDraft = {
+  status: 'read',
+  price: null,
+  whereToBuy: null,
   title: 'Il nome della rosa',
   subtitle: 'Romanzo',
   categories: 'Fiction / Classics',
@@ -39,6 +42,9 @@ const edition: Edition = {
 
 test('toRow usa i nomi delle colonne', () => {
   expect(toRow(draft)).toEqual({
+    status: 'read',
+    price: null,
+    where_to_buy: null,
     title: draft.title,
     subtitle: draft.subtitle,
     categories: draft.categories,
@@ -114,6 +120,9 @@ test('fromRow con colonne facoltative a null', () => {
 
 test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
   expect(draftFromEdition(edition, '2026-11-28')).toEqual({
+    status: 'read',
+    price: null,
+    whereToBuy: null,
     title: edition.title,
     subtitle: edition.subtitle,
     categories: edition.categories,
@@ -136,6 +145,9 @@ test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
 
 test('emptyDraft è una scheda vuota con la data di oggi', () => {
   expect(emptyDraft('2026-11-28')).toEqual({
+    status: 'read',
+    price: null,
+    whereToBuy: null,
     title: '',
     subtitle: null,
     categories: null,
@@ -159,4 +171,41 @@ test('emptyDraft è una scheda vuota con la data di oggi', () => {
 test('un libro salvato prima che esistessero i dati aggiuntivi si legge senza errori', () => {
   const book = fromRow({ id: 'b3', title: 'Vecchio', read_date: '2020-01-01', read_precision: 'year' })
   expect(book).toMatchObject({ subtitle: null, categories: null, dimensions: null })
+})
+
+describe('wishlist', () => {
+  test('nessuna data di lettura, né nella scheda vuota né nella riga salvata', () => {
+    expect(emptyDraft('2026-11-29', 'wishlist')).toMatchObject({ status: 'wishlist', readDate: null })
+    expect(draftFromEdition(edition, '2026-11-29', 'wishlist')).toMatchObject({
+      status: 'wishlist',
+      readDate: null,
+      title: edition.title,
+    })
+    expect(toRow({ ...draft, status: 'wishlist', readDate: '2026-11-29' })).toMatchObject({
+      status: 'wishlist',
+      read_date: null,
+    })
+  })
+
+  test('prezzo e dove comprarlo vanno e tornano dal database', () => {
+    const wished: BookDraft = { ...draft, status: 'wishlist', readDate: null, price: 12.5, whereToBuy: 'Libreria sotto casa' }
+    const row = toRow(wished)
+    expect(row).toMatchObject({ price: 12.5, where_to_buy: 'Libreria sotto casa' })
+    expect(fromRow({ ...row, id: 'b9', created_at: 'c', updated_at: 'u' })).toMatchObject({
+      status: 'wishlist',
+      readDate: null,
+      price: 12.5,
+      whereToBuy: 'Libreria sotto casa',
+    })
+  })
+
+  test('il prezzo arriva dal database anche come testo', () => {
+    expect(fromRow({ id: 'b', title: 'T', price: '12.50' }).price).toBe(12.5)
+    expect(fromRow({ id: 'b', title: 'T', price: null }).price).toBeNull()
+  })
+
+  test('una riga senza status vale come libro letto', () => {
+    expect(fromRow({ id: 'b', title: 'T', read_date: '2020-01-01' }).status).toBe('read')
+    expect(fromRow({ id: 'b', title: 'T', status: 'boh', read_date: '2020-01-01' }).status).toBe('read')
+  })
 })
