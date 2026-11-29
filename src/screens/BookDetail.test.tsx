@@ -183,3 +183,50 @@ test('cambio copertina annullato: un salvataggio successivo non carica la foto s
   expect(vi.mocked(updateBook).mock.calls[0][1]).toMatchObject({ coverPath: 'u1/b1-1.jpg' })
   expect(removeCover).not.toHaveBeenCalled()
 })
+
+describe('dati del libro nella scheda', () => {
+  const complete: Book = {
+    ...rosa,
+    subtitle: 'Romanzo',
+    pageCount: 503,
+    language: 'it',
+    categories: 'Fiction / Classics',
+    dimensions: 'altezza 21 cm',
+    googleVolumeId: 'abc123',
+  }
+  const valueOf = (label: string) => screen.getByText(label).nextElementSibling?.textContent
+
+  test('mostra tutti i dati disponibili, ISBN compreso', async () => {
+    open(complete)
+    expect(await screen.findByText('Romanzo')).toBeInTheDocument()
+    expect(valueOf('Editore')).toBe('Bompiani')
+    expect(valueOf('Anno di pubblicazione')).toBe('1989')
+    expect(valueOf('Pagine')).toBe('503')
+    expect(valueOf('Lingua')).toBe('Italiano')
+    expect(valueOf('ISBN')).toBe('9788845207051')
+    expect(valueOf('Categoria')).toBe('Fiction / Classics')
+    expect(valueOf('Dimensioni')).toBe('altezza 21 cm')
+  })
+
+  test('collega alla pagina del libro su Google Books', async () => {
+    open(complete)
+    const link = await screen.findByRole('link', { name: 'Apri su Google Books' })
+    expect(link).toHaveAttribute('href', 'https://books.google.com/books?id=abc123')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
+  })
+
+  test('i dati mancanti non lasciano righe vuote', async () => {
+    open({ ...rosa, publisher: null, publishedDate: null, isbn: null })
+    await screen.findByRole('heading', { name: 'Il nome della rosa' })
+    for (const label of ['Editore', 'Pagine', 'Lingua', 'ISBN', 'Categoria', 'Dimensioni']) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument()
+    }
+    expect(screen.queryByRole('link', { name: 'Apri su Google Books' })).not.toBeInTheDocument()
+  })
+
+  test('una lingua sconosciuta resta scritta com’è', async () => {
+    open({ ...rosa, language: 'xx-zz' })
+    await screen.findByRole('heading', { name: 'Il nome della rosa' })
+    expect(valueOf('Lingua')).toBeTruthy()
+  })
+})

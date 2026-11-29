@@ -24,6 +24,7 @@ test('volume completo', () => {
   expect(mapVolume(full)).toEqual({
     googleVolumeId: 'abc123',
     title: 'Il nome della rosa',
+    subtitle: 'Romanzo',
     authors: 'Umberto Eco',
     publisher: 'Bompiani',
     publishedDate: '1989',
@@ -31,6 +32,8 @@ test('volume completo', () => {
     pageCount: 503,
     language: 'it',
     description: "Ultima settimana del novembre 1327.\nUn'abbazia.\nSette morti.",
+    categories: 'Fiction / Classics, Fiction / Historical',
+    dimensions: '21 × 13,5 × 3,2 cm',
     coverUrl:
       'https://books.google.com/books/content?id=abc123&printsec=frontcover&img=1&zoom=1&source=gbs_api',
   })
@@ -40,6 +43,7 @@ test('volume con campi mancanti non dà errore', () => {
   expect(mapVolume(minimal)).toEqual({
     googleVolumeId: 'min1',
     title: 'Senza niente',
+    subtitle: null,
     authors: '',
     publisher: null,
     publishedDate: null,
@@ -47,6 +51,8 @@ test('volume con campi mancanti non dà errore', () => {
     pageCount: null,
     language: null,
     description: '',
+    categories: null,
+    dimensions: null,
     coverUrl: null,
   })
 })
@@ -189,9 +195,12 @@ describe('scheda completa di un volume', () => {
   // che invece restituisce chiedendo il singolo volume.
   const lite = {
     ...mapVolume(full),
+    subtitle: null,
     publisher: null,
     description: '',
     pageCount: null,
+    categories: null,
+    dimensions: null,
   }
 
   test('fetchVolume chiede il singolo volume con la chiave', async () => {
@@ -231,4 +240,28 @@ describe('scheda completa di un volume', () => {
     await expect(completeEdition(manual, 'KEY', fetchFn as unknown as typeof fetch)).resolves.toEqual(manual)
     expect(fetchFn).not.toHaveBeenCalled()
   })
+})
+
+describe('dimensioni del libro', () => {
+  const dims = (dimensions: unknown) => mapVolume(withVolumeInfo({ dimensions })).dimensions
+
+  test('solo l’altezza, come capita per molte edizioni italiane', () => {
+    expect(dims({ height: '18.00 cm' })).toBe('altezza 18 cm')
+  })
+
+  test('altezza e larghezza', () => {
+    expect(dims({ height: '18.00 cm', width: '10.50 cm' })).toBe('18 × 10,5 cm')
+  })
+
+  test('valori assenti o illeggibili: nessuna dimensione', () => {
+    expect(dims(undefined)).toBeNull()
+    expect(dims({})).toBeNull()
+    expect(dims({ height: 'boh' })).toBeNull()
+    expect(dims({ width: '10.50 cm' })).toBeNull()
+  })
+})
+
+test('categorie assenti o vuote: nessuna categoria', () => {
+  expect(mapVolume(withVolumeInfo({ categories: [] })).categories).toBeNull()
+  expect(mapVolume(withVolumeInfo({ categories: undefined })).categories).toBeNull()
 })

@@ -19,6 +19,9 @@ const orNull = (text: string) => (text.trim() === '' ? null : text.trim())
 /** La scheda di un libro, usata sia per aggiungerlo sia per modificarlo. */
 export default function BookForm({ initial, onSubmit, submitLabel, coverPreview, onPickCover }: Props) {
   const [title, setTitle] = useState(initial.title)
+  const [subtitle, setSubtitle] = useState(initial.subtitle ?? '')
+  const [categories, setCategories] = useState(initial.categories ?? '')
+  const [dimensions, setDimensions] = useState(initial.dimensions ?? '')
   const [authors, setAuthors] = useState(initial.authors)
   const [publisher, setPublisher] = useState(initial.publisher ?? '')
   const [publishedDate, setPublishedDate] = useState(initial.publishedDate ?? '')
@@ -57,6 +60,9 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
     const draft: BookDraft = {
       ...initial,
       title: title.trim(),
+      subtitle: orNull(subtitle),
+      categories: orNull(categories),
+      dimensions: orNull(dimensions),
       authors: authors.trim(),
       publisher: orNull(publisher),
       publishedDate: orNull(publishedDate),
@@ -91,6 +97,7 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
         />
         <div className="book-head-text">
           <p className="book-title">{title || 'Nuovo libro'}</p>
+          {subtitle.trim() && <p className="book-subtitle">{subtitle}</p>}
           {authors && <p>{authors}</p>}
           {edition && <p className="muted">{edition}</p>}
           {onPickCover && (
@@ -131,6 +138,10 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
             <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className="field">
+            <span>Sottotitolo</span>
+            <input type="text" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+          </label>
+          <label className="field">
             <span>Autore</span>
             <input type="text" value={authors} onChange={(e) => setAuthors(e.target.value)} />
           </label>
@@ -159,6 +170,14 @@ export default function BookForm({ initial, onSubmit, submitLabel, coverPreview,
               value={pageCount}
               onChange={(e) => setPageCount(e.target.value.replace(/\D/g, ''))}
             />
+          </label>
+          <label className="field">
+            <span>Categoria</span>
+            <input type="text" value={categories} onChange={(e) => setCategories(e.target.value)} />
+          </label>
+          <label className="field">
+            <span>Dimensioni</span>
+            <input type="text" value={dimensions} onChange={(e) => setDimensions(e.target.value)} />
           </label>
         </div>
       </details>

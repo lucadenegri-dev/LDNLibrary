@@ -782,9 +782,53 @@ select {
   text-wrap: balance;
 }
 
+.detail-subtitle {
+  margin-top: 0.25rem;
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-style: italic;
+  line-height: 1.25;
+}
+
 .detail-authors {
   margin-top: 0.35rem;
   font-size: 1.1rem;
+}
+
+/* Dati del libro: etichetta a sinistra, valore a destra, una riga per dato. */
+.facts {
+  margin: 0;
+  border-top: 1.5px solid var(--zucchero);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(8.5rem, 40%) 1fr;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1.5px solid var(--zucchero);
+}
+
+.facts dt {
+  color: var(--inchiostro-tenue);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  color: var(--inchiostro-tenue);
+  text-underline-offset: 0.2em;
+}
+
+.book-subtitle {
+  font-style: italic;
 }
 
 .detail-read {

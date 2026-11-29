@@ -3,6 +3,9 @@ import type { BookDraft, Edition } from './types'
 
 const draft: BookDraft = {
   title: 'Il nome della rosa',
+  subtitle: 'Romanzo',
+  categories: 'Fiction / Classics',
+  dimensions: '21 × 13,5 × 3,2 cm',
   authors: 'Umberto Eco',
   publisher: 'Bompiani',
   publishedDate: '1989',
@@ -21,6 +24,9 @@ const draft: BookDraft = {
 const edition: Edition = {
   googleVolumeId: 'abc123',
   title: 'Il nome della rosa',
+  subtitle: 'Romanzo',
+  categories: 'Fiction / Classics',
+  dimensions: '21 × 13,5 × 3,2 cm',
   authors: 'Umberto Eco',
   publisher: 'Bompiani',
   publishedDate: '1989',
@@ -34,6 +40,9 @@ const edition: Edition = {
 test('toRow usa i nomi delle colonne', () => {
   expect(toRow(draft)).toEqual({
     title: draft.title,
+    subtitle: draft.subtitle,
+    categories: draft.categories,
+    dimensions: draft.dimensions,
     authors: draft.authors,
     publisher: draft.publisher,
     published_date: draft.publishedDate,
@@ -106,6 +115,9 @@ test('fromRow con colonne facoltative a null', () => {
 test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
   expect(draftFromEdition(edition, '2026-11-28')).toEqual({
     title: edition.title,
+    subtitle: edition.subtitle,
+    categories: edition.categories,
+    dimensions: edition.dimensions,
     authors: edition.authors,
     publisher: edition.publisher,
     publishedDate: edition.publishedDate,
@@ -125,6 +137,9 @@ test('draftFromEdition porta i dati dell’edizione e la data di oggi', () => {
 test('emptyDraft è una scheda vuota con la data di oggi', () => {
   expect(emptyDraft('2026-11-28')).toEqual({
     title: '',
+    subtitle: null,
+    categories: null,
+    dimensions: null,
     authors: '',
     publisher: null,
     publishedDate: null,
@@ -139,4 +154,9 @@ test('emptyDraft è una scheda vuota con la data di oggi', () => {
     coverUrl: null,
     coverPath: null,
   })
+})
+
+test('un libro salvato prima che esistessero i dati aggiuntivi si legge senza errori', () => {
+  const book = fromRow({ id: 'b3', title: 'Vecchio', read_date: '2020-01-01', read_precision: 'year' })
+  expect(book).toMatchObject({ subtitle: null, categories: null, dimensions: null })
 })

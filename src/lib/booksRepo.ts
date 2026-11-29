@@ -7,6 +7,7 @@ type Row = Record<string, unknown>
 export function emptyDraft(today: string): BookDraft {
   return {
     title: '',
+    subtitle: null,
     authors: '',
     publisher: null,
     publishedDate: null,
@@ -14,6 +15,8 @@ export function emptyDraft(today: string): BookDraft {
     pageCount: null,
     language: null,
     googleVolumeId: null,
+    categories: null,
+    dimensions: null,
     description: '',
     note: '',
     readDate: today,
@@ -27,6 +30,7 @@ export function draftFromEdition(edition: Edition, today: string): BookDraft {
   return {
     ...emptyDraft(today),
     title: edition.title,
+    subtitle: edition.subtitle,
     authors: edition.authors,
     publisher: edition.publisher,
     publishedDate: edition.publishedDate,
@@ -34,6 +38,8 @@ export function draftFromEdition(edition: Edition, today: string): BookDraft {
     pageCount: edition.pageCount,
     language: edition.language,
     googleVolumeId: edition.googleVolumeId || null,
+    categories: edition.categories,
+    dimensions: edition.dimensions,
     description: edition.description,
     coverUrl: edition.coverUrl,
   }
@@ -43,6 +49,7 @@ export function draftFromEdition(edition: Edition, today: string): BookDraft {
 export function toRow(draft: BookDraft): Row {
   return {
     title: draft.title,
+    subtitle: draft.subtitle,
     authors: draft.authors,
     publisher: draft.publisher,
     published_date: draft.publishedDate,
@@ -50,6 +57,8 @@ export function toRow(draft: BookDraft): Row {
     page_count: draft.pageCount,
     language: draft.language,
     google_volume_id: draft.googleVolumeId,
+    categories: draft.categories,
+    dimensions: draft.dimensions,
     description: draft.description,
     note: draft.note,
     read_date: draft.readDate,
@@ -66,6 +75,7 @@ export function fromRow(row: Row): Book {
   return {
     id: text(row.id),
     title: text(row.title),
+    subtitle: optionalText(row.subtitle),
     authors: text(row.authors),
     publisher: optionalText(row.publisher),
     publishedDate: optionalText(row.published_date),
@@ -73,6 +83,8 @@ export function fromRow(row: Row): Book {
     pageCount: typeof row.page_count === 'number' ? row.page_count : null,
     language: optionalText(row.language),
     googleVolumeId: optionalText(row.google_volume_id),
+    categories: optionalText(row.categories),
+    dimensions: optionalText(row.dimensions),
     description: text(row.description),
     note: text(row.note),
     readDate: text(row.read_date),

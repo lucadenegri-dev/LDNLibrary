@@ -58,6 +58,38 @@ function pickIsbn(identifiers: unknown): string | null {
   return null
 }
 
+const DECIMAL = /-?\d+(?:\.\d+)?/
+
+/** '18.00 cm' → { value: 18, unit: 'cm' } */
+function measure(raw: unknown): { value: number; unit: string } | null {
+  const text = asText(raw)
+  const match = text?.match(DECIMAL)
+  if (!text || !match) return null
+  const value = Number(match[0])
+  if (!Number.isFinite(value) || value <= 0) return null
+  return { value, unit: text.replace(match[0], '').trim() || 'cm' }
+}
+
+const italianNumber = (value: number) => String(Math.round(value * 10) / 10).replace('.', ',')
+
+/** Altezza × larghezza × spessore, per quello che il catalogo conosce. Senza altezza non si mostra nulla. */
+function formatDimensions(raw: unknown): string | null {
+  const dims = asObject(raw)
+  const height = measure(dims.height)
+  if (!height) return null
+  const width = measure(dims.width)
+  if (!width) return `altezza ${italianNumber(height.value)} ${height.unit}`
+  const thickness = measure(dims.thickness)
+  const values = [height, width, ...(thickness ? [thickness] : [])].map((m) => italianNumber(m.value))
+  return `${values.join(' × ')} ${height.unit}`
+}
+
+function joinCategories(raw: unknown): string | null {
+  if (!Array.isArray(raw)) return null
+  const names = raw.filter((c): c is string => typeof c === 'string' && c.trim() !== '').map((c) => c.trim())
+  return names.length > 0 ? names.join(', ') : null
+}
+
 export function mapVolume(item: unknown): Edition {
   const volume = asObject(item)
   const info = asObject(volume.volumeInfo)
@@ -69,6 +101,7 @@ export function mapVolume(item: unknown): Edition {
   return {
     googleVolumeId: asText(volume.id) ?? '',
     title: asText(info.title) ?? '',
+    subtitle: asText(info.subtitle),
     authors: authors.join(', '),
     publisher: asText(info.publisher),
     publishedDate: asText(info.publishedDate),
@@ -76,6 +109,8 @@ export function mapVolume(item: unknown): Edition {
     pageCount: asNumber(info.pageCount),
     language: asText(info.language),
     description: plainText(asText(info.description) ?? ''),
+    categories: joinCategories(info.categories),
+    dimensions: formatDimensions(info.dimensions),
     coverUrl: cleanCoverUrl(asText(images.thumbnail) ?? asText(images.smallThumbnail)),
   }
 }
@@ -146,6 +181,7 @@ export async function completeEdition(
   return {
     googleVolumeId: edition.googleVolumeId,
     title: detail.title || edition.title,
+    subtitle: detail.subtitle ?? edition.subtitle,
     authors: detail.authors || edition.authors,
     publisher: detail.publisher ?? edition.publisher,
     publishedDate: detail.publishedDate ?? edition.publishedDate,
@@ -153,6 +189,8 @@ export async function completeEdition(
     pageCount: detail.pageCount ?? edition.pageCount,
     language: detail.language ?? edition.language,
     description: detail.description || edition.description,
+    categories: detail.categories ?? edition.categories,
+    dimensions: detail.dimensions ?? edition.dimensions,
     coverUrl: detail.coverUrl ?? edition.coverUrl,
   }
 }

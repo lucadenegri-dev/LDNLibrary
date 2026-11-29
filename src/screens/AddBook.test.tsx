@@ -40,6 +40,9 @@ vi.mock('../components/BarcodeScanner', () => ({
 const rosa: Edition = {
   googleVolumeId: 'abc123',
   title: 'Il nome della rosa',
+  subtitle: 'Romanzo',
+  categories: 'Fiction / Classics',
+  dimensions: 'altezza 21 cm',
   authors: 'Umberto Eco',
   publisher: 'Bompiani',
   publishedDate: '1989',
@@ -194,6 +197,9 @@ test('salvataggio: createBook riceve dati, data e nota, poi si torna alla Librer
   expect(createBook).toHaveBeenCalledWith({
     ...emptyDraft('2026-11-28'),
     title: 'Il nome della rosa',
+    subtitle: 'Romanzo',
+    categories: 'Fiction / Classics',
+    dimensions: 'altezza 21 cm',
     authors: 'Umberto Eco',
     publisher: 'Bompiani',
     publishedDate: '1989',

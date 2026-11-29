@@ -4,6 +4,7 @@ export type ReadPrecision = 'day' | 'month' | 'year'
 export type Edition = {
   googleVolumeId: string
   title: string
+  subtitle: string | null
   /** Nomi uniti da ", "; stringa vuota se mancano. */
   authors: string
   publisher: string | null
@@ -15,12 +16,17 @@ export type Edition = {
   language: string | null
   /** Testo senza HTML; stringa vuota se manca. */
   description: string
+  /** Categorie del catalogo unite da ", ". */
+  categories: string | null
+  /** Già pronte da leggere: 'altezza 18 cm' oppure '21 × 13,5 × 3,2 cm' (altezza × larghezza × spessore). */
+  dimensions: string | null
   coverUrl: string | null
 }
 
 /** I dati di un libro che l'utente può scrivere. */
 export type BookDraft = {
   title: string
+  subtitle: string | null
   authors: string
   publisher: string | null
   publishedDate: string | null
@@ -28,6 +34,8 @@ export type BookDraft = {
   pageCount: number | null
   language: string | null
   googleVolumeId: string | null
+  categories: string | null
+  dimensions: string | null
   description: string
   note: string
   /** 'AAAA-MM-GG'; con precisione mese o anno le parti mancanti valgono 01. */

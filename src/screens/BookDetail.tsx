@@ -13,6 +13,17 @@ import type { Book, BookDraft } from '../lib/types'
 
 type Mode = 'view' | 'edit' | 'confirm-delete'
 
+/** 'it' → 'Italiano'. Un codice che il dispositivo non conosce resta scritto com'è. */
+function languageName(code: string | null): string | null {
+  if (!code) return null
+  try {
+    const name = new Intl.DisplayNames(['it'], { type: 'language' }).of(code)
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : code
+  } catch {
+    return code
+  }
+}
+
 export default function BookDetail() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -142,6 +153,16 @@ export default function BookDetail() {
 
   const edition = [book.publisher, book.publishedDate?.slice(0, 4)].filter(Boolean).join(', ')
   const readOnly = problem !== null
+  // Solo le righe che hanno un valore: un dato mancante non lascia un'etichetta vuota.
+  const facts = [
+    ['Editore', book.publisher],
+    ['Anno di pubblicazione', book.publishedDate],
+    ['Pagine', book.pageCount === null ? null : String(book.pageCount)],
+    ['Lingua', languageName(book.language)],
+    ['ISBN', book.isbn],
+    ['Categoria', book.categories],
+    ['Dimensioni', book.dimensions],
+  ].filter((fact): fact is [string, string] => Boolean(fact[1]))
 
   return (
     <main className="screen book-detail">
@@ -153,6 +174,7 @@ export default function BookDetail() {
       </div>
 
       <h1 className="detail-title">{book.title}</h1>
+      {book.subtitle && <p className="detail-subtitle">{book.subtitle}</p>}
       {book.authors && <p className="detail-authors">{book.authors}</p>}
       {edition && <p className="muted">{edition}</p>}
       <p className="detail-read">{readSentence(book.readDate, book.readPrecision)}</p>
@@ -168,6 +190,30 @@ export default function BookDetail() {
         <section className="detail-section">
           <h2>Descrizione</h2>
           <p className="prose">{book.description}</p>
+        </section>
+      )}
+
+      {(facts.length > 0 || book.googleVolumeId) && (
+        <section className="detail-section">
+          <h2>Dati del libro</h2>
+          <dl className="facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {book.googleVolumeId && (
+            <a
+              className="detail-link"
+              href={`https://books.google.com/books?id=${encodeURIComponent(book.googleVolumeId)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Apri su Google Books
+            </a>
+          )}
         </section>
       )}
 

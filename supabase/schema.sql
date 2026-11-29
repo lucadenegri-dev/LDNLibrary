@@ -25,6 +25,11 @@ create table if not exists public.books (
   updated_at       timestamptz not null default now()
 );
 
+-- Dati aggiunti in seguito: su un database già creato le colonne si aggiungono qui.
+alter table public.books add column if not exists subtitle   text;
+alter table public.books add column if not exists categories text;
+alter table public.books add column if not exists dimensions text;
+
 create index if not exists books_user_read_date_idx
   on public.books (user_id, read_date desc);
 

@@ -96,3 +96,23 @@ test('la data di lettura scelta finisce nel salvataggio', async () => {
   await user.click(screen.getByRole('button', { name: 'Salva' }))
   expect(onSubmit.mock.calls[0][0]).toMatchObject({ readDate: '2026-01-01', readPrecision: 'year' })
 })
+
+test('sottotitolo, categoria e dimensioni si vedono e si possono correggere', async () => {
+  const onSubmit = vi.fn().mockResolvedValue(undefined)
+  const user = userEvent.setup()
+  const withExtras: BookDraft = {
+    ...initial,
+    subtitle: 'Romanzo',
+    categories: 'Fiction / Classics',
+    dimensions: 'altezza 21 cm',
+  }
+  render(<BookForm initial={withExtras} onSubmit={onSubmit} submitLabel="Salva" />)
+  expect(screen.getByLabelText('Sottotitolo')).toHaveValue('Romanzo')
+  expect(screen.getByLabelText('Categoria')).toHaveValue('Fiction / Classics')
+  expect(screen.getByLabelText('Dimensioni')).toHaveValue('altezza 21 cm')
+  await user.clear(screen.getByLabelText('Categoria'))
+  await user.type(screen.getByLabelText('Categoria'), 'Giallo storico')
+  await user.clear(screen.getByLabelText('Sottotitolo'))
+  await user.click(screen.getByRole('button', { name: 'Salva' }))
+  expect(onSubmit).toHaveBeenCalledWith({ ...withExtras, categories: 'Giallo storico', subtitle: null })
+})
