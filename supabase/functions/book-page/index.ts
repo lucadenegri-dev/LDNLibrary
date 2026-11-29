@@ -6,6 +6,18 @@
 //
 // Installazione: pannello Supabase → Edge Functions → Deploy a new function → nome "book-page",
 // incollare questo file. Oppure, con la CLI: supabase functions deploy book-page
+//
+// Le regole di sicurezza (publicHttpsUrl, isPublicAddress, hostIsSafe) sono funzioni pure, provate
+// dai test dell'app in src/lib/bookPageFunction.test.ts.
+
+// In Supabase `Deno` esiste; nei test dell'app (Node) no. La dichiarazione serve solo ai tipi.
+declare const Deno: {
+  env: { get(name: string): string | undefined }
+  serve(handler: (request: Request) => Response | Promise<Response>): unknown
+  resolveDns?: (host: string, type: 'A' | 'AAAA') => Promise<string[]>
+}
+
+type Resolver = (host: string, type: 'A' | 'AAAA') => Promise<string[]>
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -17,14 +29,25 @@ const MAX_BYTES = 2 * 1024 * 1024
 const TIMEOUT_MS = 8000
 const MAX_REDIRECTS = 3
 
-const reply = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
-  })
+// Siti ammessi anche quando non si riesce a controllare a quale indirizzo di rete portano.
+const KNOWN_HOSTS = new Set([
+  'www.adelphi.it',
+  'www.einaudi.it',
+  'www.feltrinellieditore.it',
+  'www.lafeltrinelli.it',
+  'www.ibs.it',
+  'www.mondadoristore.it',
+  'www.sellerio.it',
+  'www.bompiani.it',
+  'www.garzanti.it',
+  'www.neripozza.it',
+  'www.edizionieo.it',
+  'www.libreriauniversitaria.it',
+  'www.hoepli.it',
+])
 
-/** Solo siti pubblici raggiunti per nome: niente indirizzi numerici, interni o con porte insolite. */
-function publicHttpsUrl(text: unknown): URL | null {
+/** Solo siti raggiunti per nome in https: niente indirizzi numerici, interni o con porte insolite. */
+export function publicHttpsUrl(text: unknown): URL | null {
   if (typeof text !== 'string') return null
   let url: URL
   try {
@@ -34,10 +57,97 @@ function publicHttpsUrl(text: unknown): URL | null {
   }
   const host = url.hostname.toLowerCase()
   if (url.protocol !== 'https:' || url.port !== '' || url.username !== '' || url.password !== '') return null
-  if (!host.includes('.') || host.includes(':') || /^[\d.]+$/.test(host)) return null
+  if (!host.includes('.') || host.includes(':') || host.includes('[') || /^[\d.]+$/.test(host)) return null
   if (host === 'localhost' || /\.(local|localhost|internal|lan|home|corp|test|invalid)$/.test(host)) return null
   return url
 }
+
+function parseIpv4(text: string): number[] | null {
+  const parts = text.split('.')
+  if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part))) return null
+  const octets = parts.map(Number)
+  return octets.every((octet) => octet <= 255) ? octets : null
+}
+
+/** Sedici byte di un indirizzo IPv6, anche abbreviato con "::" o con la coda scritta come IPv4. */
+function parseIpv6(text: string): number[] | null {
+  if (!text.includes(':')) return null
+  let source = text
+  const tail = source.slice(source.lastIndexOf(':') + 1)
+  if (tail.includes('.')) {
+    const v4 = parseIpv4(tail)
+    if (!v4) return null
+    const hex = (a: number, b: number) => ((a << 8) | b).toString(16)
+    source = source.slice(0, source.lastIndexOf(':') + 1) + hex(v4[0], v4[1]) + ':' + hex(v4[2], v4[3])
+  }
+  const halves = source.split('::')
+  if (halves.length > 2) return null
+  const groups = (part: string) => (part === '' ? [] : part.split(':'))
+  const head = groups(halves[0])
+  const rest = halves.length === 2 ? groups(halves[1]) : []
+  const missing = 8 - head.length - rest.length
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return null
+  const all = [...head, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...rest]
+  if (!all.every((group) => /^[0-9a-f]{1,4}$/i.test(group))) return null
+  return all.flatMap((group) => {
+    const value = parseInt(group, 16)
+    return [value >> 8, value & 0xff]
+  })
+}
+
+function publicIpv4([a, b, c]: number[]): boolean {
+  if (a === 0 || a === 10 || a === 127 || a >= 224) return false // questa rete, privata, locale, multicast e riservati
+  if (a === 100 && b >= 64 && b <= 127) return false // reti degli operatori (CGNAT)
+  if (a === 169 && b === 254) return false // collegamento locale, compresi i servizi di metadati dei cloud
+  if (a === 172 && b >= 16 && b <= 31) return false // privata
+  if (a === 192 && b === 168) return false // privata
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return false // riservata, documentazione
+  if (a === 198 && (b === 18 || b === 19)) return false // prove di rete
+  if ((a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)) return false // documentazione
+  return true
+}
+
+/** Vero solo per un indirizzo di rete raggiungibile su internet: non locale, privato o riservato. */
+export function isPublicAddress(ip: string): boolean {
+  const v4 = parseIpv4(ip)
+  if (v4) return publicIpv4(v4)
+  const v6 = parseIpv6(ip)
+  if (!v6) return false
+  const zeroUntil = (end: number) => v6.slice(0, end).every((byte) => byte === 0)
+  // IPv4 scritto dentro un IPv6 (::ffff:a.b.c.d): vale la regola dell'IPv4.
+  if (zeroUntil(10) && v6[10] === 0xff && v6[11] === 0xff) return publicIpv4(v6.slice(12))
+  if (zeroUntil(12)) return false // non specificato (::), locale (::1) e vecchi IPv4 compatibili
+  if ((v6[0] & 0xfe) === 0xfc) return false // locali uniche (fc00::/7)
+  if (v6[0] === 0xfe && (v6[1] & 0xc0) === 0x80) return false // collegamento locale (fe80::/10)
+  if (v6[0] === 0xff) return false // multicast
+  if (v6[0] === 0x20 && v6[1] === 0x02) return false // 6to4: contiene un IPv4 qualsiasi
+  if (v6[0] === 0x20 && v6[1] === 0x01 && v6[2] === 0x0d && v6[3] === 0xb8) return false // documentazione
+  if (v6[0] === 0x20 && v6[1] === 0x01 && v6[2] === 0 && v6[3] === 0) return false // Teredo
+  if (v6[0] === 0 && v6[1] === 0x64 && v6[2] === 0xff && v6[3] === 0x9b) return false // NAT64: contiene un IPv4
+  return true
+}
+
+/**
+ * Un nome dall'aspetto pubblico può portare a un indirizzo interno. Prima di ogni richiesta si
+ * guarda a quali indirizzi porta il nome: se anche uno solo non è pubblico, si rifiuta.
+ * Se il nome non si riesce a risolvere da qui, passano solo i siti dell'elenco.
+ * Resta un margine teorico (il nome potrebbe cambiare indirizzo tra il controllo e la richiesta):
+ * per questo la funzione risponde soltanto a chi ha fatto l'accesso all'app.
+ */
+export async function hostIsSafe(host: string, resolve: Resolver | undefined): Promise<boolean> {
+  const lookups = resolve
+    ? await Promise.allSettled([resolve(host, 'A'), resolve(host, 'AAAA')])
+    : []
+  const addresses = lookups.flatMap((lookup) => (lookup.status === 'fulfilled' ? lookup.value : []))
+  if (addresses.length > 0) return addresses.every(isPublicAddress)
+  return KNOWN_HOSTS.has(host)
+}
+
+const reply = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
+  })
 
 /** Vero solo se la richiesta porta la sessione di un utente dell'app. */
 async function hasUser(request: Request): Promise<boolean> {
@@ -85,7 +195,7 @@ async function readLimited(response: Response): Promise<string | null> {
   }
 }
 
-Deno.serve(async (request) => {
+async function handle(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (request.method !== 'POST') return reply(405, { error: 'Metodo non ammesso' })
   if (!(await hasUser(request))) return reply(401, { error: 'Serve un accesso valido' })
@@ -99,10 +209,15 @@ Deno.serve(async (request) => {
   let url = publicHttpsUrl(requested)
   if (!url) return reply(422, { error: 'Indirizzo non ammesso' })
 
+  const resolve: Resolver | undefined =
+    typeof Deno.resolveDns === 'function' ? (host, type) => Deno.resolveDns!(host, type) : undefined
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   try {
-    // I reindirizzamenti si seguono a mano, ricontrollando ogni indirizzo.
+    // I reindirizzamenti si seguono a mano: ogni indirizzo, anche intermedio, viene ricontrollato.
     for (let hop = 0; ; hop++) {
+      if (!(await hostIsSafe(url.hostname.toLowerCase(), resolve))) {
+        return reply(422, { error: 'Indirizzo non ammesso' })
+      }
       const response = await fetch(url, {
         redirect: 'manual',
         signal,
@@ -130,4 +245,6 @@ Deno.serve(async (request) => {
   } catch {
     return reply(502, { error: 'Pagina non raggiungibile' })
   }
-})
+}
+
+if (typeof Deno !== 'undefined') Deno.serve(handle)
