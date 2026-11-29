@@ -167,7 +167,7 @@ test('libro già presente: avviso ma si può salvare', async () => {
 })
 
 test.each([
-  ['no-key', 'Manca la chiave di Google Books. Inseriscila nelle Impostazioni.'],
+  ['no-key', 'Manca la chiave di Google Books: la inserisce nelle Impostazioni chi gestisce l’app.'],
   ['bad-key', 'La chiave di Google Books non è valida. Controllala nelle Impostazioni.'],
   ['quota', 'Hai raggiunto il limite giornaliero di Google Books. Riprova domani o inserisci il libro a mano.'],
   ['network', 'Non riesco a contattare Google Books. Riprova o inserisci il libro a mano.'],

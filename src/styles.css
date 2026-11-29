@@ -1013,3 +1013,26 @@ select {
 .settings-section > .muted {
   max-width: 60ch;
 }
+
+/* Elenco delle email invitate: una riga per email, come il resto del quaderno. */
+.invites {
+  width: 100%;
+  border-top: 1px solid var(--riga);
+}
+
+.invites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--riga);
+}
+
+.invites span {
+  overflow-wrap: anywhere;
+}
+
+.settings-section .inline-form,
+.settings-section .stack {
+  width: 100%;
+}

@@ -9,6 +9,8 @@ export function fakeAuth(patch: Partial<AuthValue> = {}): AuthValue {
     userId: 'u1',
     signIn: vi.fn().mockResolvedValue(undefined),
     signOut: vi.fn().mockResolvedValue(undefined),
+    signUp: vi.fn().mockResolvedValue('signed-in'),
+    changePassword: vi.fn().mockResolvedValue(undefined),
     ...patch,
   }
 }

@@ -146,3 +146,92 @@ drop policy if exists "covers: il proprietario elimina" on storage.objects;
 create policy "covers: il proprietario elimina" on storage.objects
   for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Impostazioni dell'app e amici ------------------------------------------------
+-- Una sola riga: chi gestisce l'app e la chiave di Google Books, che vale per tutti gli utenti.
+-- Il proprietario è l'account più vecchio del progetto. Su un progetto appena creato, senza
+-- utenti, questa riga non viene inserita: rieseguire lo script dopo aver creato il primo utente.
+
+create table if not exists public.app_settings (
+  id               boolean primary key default true check (id),
+  owner_id         uuid not null references auth.users (id),
+  google_books_key text not null default ''
+);
+
+-- La chiave parte da quella che il proprietario aveva già salvato nella vecchia tabella settings,
+-- che resta ma non è più usata.
+insert into public.app_settings (id, owner_id, google_books_key)
+select true, u.id, coalesce((select s.google_books_key from public.settings s where s.user_id = u.id), '')
+from auth.users u
+order by u.created_at
+limit 1
+on conflict (id) do nothing;
+
+alter table public.app_settings enable row level security;
+
+drop policy if exists "app_settings: tutti leggono" on public.app_settings;
+create policy "app_settings: tutti leggono" on public.app_settings
+  for select to authenticated using (true);
+
+drop policy if exists "app_settings: il proprietario modifica" on public.app_settings;
+create policy "app_settings: il proprietario modifica" on public.app_settings
+  for update to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+grant select, update on public.app_settings to authenticated;
+
+-- Le email che possono creare un account. Le vede e le modifica solo il proprietario.
+
+create table if not exists public.invites (
+  email      text primary key check (email = lower(email)),
+  created_at timestamptz not null default now()
+);
+
+alter table public.invites enable row level security;
+
+drop policy if exists "invites: il proprietario legge" on public.invites;
+create policy "invites: il proprietario legge" on public.invites
+  for select to authenticated
+  using (exists (select 1 from public.app_settings a where a.owner_id = auth.uid()));
+
+drop policy if exists "invites: il proprietario invita" on public.invites;
+create policy "invites: il proprietario invita" on public.invites
+  for insert to authenticated
+  with check (exists (select 1 from public.app_settings a where a.owner_id = auth.uid()));
+
+drop policy if exists "invites: il proprietario toglie" on public.invites;
+create policy "invites: il proprietario toglie" on public.invites
+  for delete to authenticated
+  using (exists (select 1 from public.app_settings a where a.owner_id = auth.uid()));
+
+grant select, insert, delete on public.invites to authenticated;
+
+-- Controllo delle registrazioni: Supabase chiama questa funzione prima di creare un utente
+-- (Authentication → Hooks → Before User Created). Passa solo chi ha l'email nell'elenco.
+
+create or replace function public.check_invite(event jsonb)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  candidate text := lower(coalesce(event -> 'user' ->> 'email', ''));
+begin
+  if exists (select 1 from public.invites i where i.email = candidate) then
+    return '{}'::jsonb;
+  end if;
+  return jsonb_build_object(
+    'error',
+    jsonb_build_object('http_code', 403, 'message', 'Questa email non è stata invitata.')
+  );
+end;
+$$;
+
+grant usage on schema public to supabase_auth_admin;
+grant execute on function public.check_invite(jsonb) to supabase_auth_admin;
+revoke execute on function public.check_invite(jsonb) from authenticated, anon, public;
+
+grant select on public.invites to supabase_auth_admin;
+drop policy if exists "invites: il controllo delle registrazioni legge" on public.invites;
+create policy "invites: il controllo delle registrazioni legge" on public.invites
+  for select to supabase_auth_admin using (true);

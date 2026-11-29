@@ -1,6 +1,7 @@
 import { createBook, deleteBook, emptyDraft, getBook, listBooks, updateBook } from './booksRepo'
 import { classifyError } from './errors'
-import { getGoogleBooksKey, setGoogleBooksKey } from './settingsRepo'
+import { addInvite, listInvites, removeInvite } from './invitesRepo'
+import { getAppSettings, getGoogleBooksKey, setGoogleBooksKey } from './settingsRepo'
 
 // Una risposta di errore come la restituisce supabase-js: lo stato HTTP sta accanto all'errore, non dentro.
 let result: { data: unknown; error: unknown; status: number }
@@ -34,7 +35,11 @@ test.each([
   ['updateBook', () => updateBook('b1', emptyDraft('2026-11-28'))],
   ['deleteBook', () => deleteBook('b1')],
   ['getGoogleBooksKey', () => getGoogleBooksKey()],
+  ['getAppSettings', () => getAppSettings()],
   ['setGoogleBooksKey', () => setGoogleBooksKey('K')],
+  ['listInvites', () => listInvites()],
+  ['addInvite', () => addInvite('amica@example.com')],
+  ['removeInvite', () => removeInvite('amica@example.com')],
 ])('%s: l’errore porta con sé lo stato HTTP, così il progetto in pausa viene riconosciuto', async (_name, call) => {
   paused()
   const error = await call().then(

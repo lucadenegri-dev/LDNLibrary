@@ -43,6 +43,24 @@ In alternativa, con la CLI di Supabase: `supabase functions deploy book-page`.
 La funzione risponde solo a chi ha fatto l'accesso all'app e solo per pagine web pubbliche in
 `https`. Senza di essa l'app funziona lo stesso, usando il solo Google Books.
 
+### 4. Account per gli amici (facoltativo)
+
+Ogni utente ha il proprio diario, separato dagli altri. Le registrazioni sono su invito: può
+creare un account solo chi ha l'email nell'elenco che gestisci dalle Impostazioni dell'app
+(sezione **Amici**, visibile solo a te, cioè all'account più vecchio del progetto).
+
+Dopo aver eseguito `supabase/schema.sql`:
+
+1. **Authentication → Hooks**: aggiungi il controllo **Before User Created**, di tipo Postgres,
+   scegliendo la funzione `public.check_invite`.
+2. **Authentication → Sign In / Providers**: attiva **Allow new users to sign up** e disattiva
+   **Confirm email**, così chi si registra entra subito.
+
+Attiva le registrazioni solo dopo il punto 1: senza quel controllo chiunque potrebbe registrarsi.
+
+Da sapere: la chiave di Google Books è una sola e vale per tutti; non c'è "password dimenticata"
+(la reimposti tu dal pannello Supabase); dal pannello puoi leggere i dati di tutti gli utenti.
+
 ### Aggiornamenti del database
 
 `supabase/schema.sql` si può rieseguire per intero in qualsiasi momento: aggiunge solo ciò che

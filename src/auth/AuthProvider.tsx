@@ -9,6 +9,9 @@ export type AuthValue = {
   userId: string | null
   signIn(email: string, password: string): Promise<void>
   signOut(): Promise<void>
+  /** Crea un account. Se il progetto chiede la conferma via email, l'accesso arriva dopo. */
+  signUp(email: string, password: string): Promise<'signed-in' | 'needs-confirmation'>
+  changePassword(newPassword: string): Promise<void>
 }
 
 export const AuthContext = createContext<AuthValue | null>(null)
@@ -66,6 +69,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Si cancella subito, anche se la chiamata a Supabase qui sotto dovesse fallire.
         clearBooksCache()
         const { error } = await getSupabase().auth.signOut()
+        if (error) throw error
+      },
+      async signUp(email, password) {
+        const { data, error } = await getSupabase().auth.signUp({ email, password })
+        if (error) throw error
+        return data.session ? 'signed-in' : 'needs-confirmation'
+      },
+      async changePassword(newPassword) {
+        const { error } = await getSupabase().auth.updateUser({ password: newPassword })
         if (error) throw error
       },
     }),
