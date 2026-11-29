@@ -1,4 +1,4 @@
-import { formatPrice, isWebLink, parsePrice, priceInputText } from './price'
+import { formatPrice, isWebLink, parsePrice, priceInputText, siteName } from './price'
 
 test('prezzo scritto con la virgola o col punto, con o senza simbolo', () => {
   expect(parsePrice('12,50')).toBe(12.5)
@@ -37,4 +37,10 @@ test('riconosce un indirizzo web', () => {
   expect(isWebLink('Libreria sotto casa')).toBe(false)
   expect(isWebLink('javascript:alert(1)')).toBe(false)
   expect(isWebLink('https://')).toBe(false)
+})
+
+test('nome del sito da mostrare al posto dell’indirizzo intero', () => {
+  expect(siteName('https://www.adelphi.it/libro/9788845901843')).toBe('adelphi.it')
+  expect(siteName(' https://shop.example.com/x?y=1 ')).toBe('shop.example.com')
+  expect(siteName('Libreria sotto casa')).toBe('Libreria sotto casa')
 })

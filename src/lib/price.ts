@@ -29,3 +29,9 @@ export function isWebLink(text: string): boolean {
     return false
   }
 }
+
+/** 'https://www.adelphi.it/libro/…' → 'adelphi.it'. Un testo che non è un indirizzo resta com'è. */
+export function siteName(text: string): string {
+  if (!isWebLink(text)) return text
+  return new URL(text.trim()).hostname.replace(/^www\./, '')
+}

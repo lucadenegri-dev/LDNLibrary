@@ -19,7 +19,7 @@ export default function EditionList({ editions, onPick }: Props) {
               aria-label={[edition.title, details].filter(Boolean).join(', ')}
               onClick={() => onPick(edition)}
             >
-              <Cover src={edition.coverUrl} title={edition.title} authors="" width={200} />
+              <Cover src={edition.coverUrl} title={edition.title} authors="" width={200} bare />
               <span className="edition-text">
                 <strong>{edition.title}</strong>
                 {edition.authors && <span>{edition.authors}</span>}

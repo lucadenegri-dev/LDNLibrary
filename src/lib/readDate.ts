@@ -60,3 +60,13 @@ export function wishlistSince(createdAt: string): string {
   const from = day === 1 ? 'dal 1º' : day === 8 || day === 11 ? `dall'${day}` : `dal ${day}`
   return `In wishlist ${from} ${monthName(added.getMonth() + 1)} ${added.getFullYear()}`
 }
+
+const SHORT_MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
+
+/** Data breve per le righe dell'elenco: '28 nov', 'mag', oppure nulla se si conosce solo l'anno. */
+export function shortReadDate(date: string, precision: ReadPrecision): string {
+  const { month, day } = dateParts(date)
+  const name = SHORT_MONTHS[month - 1] ?? ''
+  if (precision === 'year') return ''
+  return precision === 'month' ? name : `${day} ${name}`
+}

@@ -264,7 +264,8 @@ describe('libro in wishlist', () => {
 
   test('dove comprarlo scritto come indirizzo web diventa un collegamento', async () => {
     open({ ...wished, whereToBuy: 'https://www.ibs.it/libro' })
-    const link = await screen.findByRole('link', { name: 'https://www.ibs.it/libro' })
+    // Si mostra il nome del sito, non l'indirizzo intero, che occuperebbe tre righe.
+    const link = await screen.findByRole('link', { name: 'ibs.it' })
     expect(link).toHaveAttribute('href', 'https://www.ibs.it/libro')
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })

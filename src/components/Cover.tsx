@@ -9,6 +9,8 @@ type Props = {
   loading?: 'eager' | 'lazy'
   /** Larghezza in pixel da chiedere a Google Books: 400 basta per la griglia, la scheda ne vuole di più. */
   width?: number
+  /** Per le miniature: se manca la copertina resta solo il riquadro colorato, senza titolo e autore. */
+  bare?: boolean
 }
 
 const TINTS = 5
@@ -21,7 +23,7 @@ function tintFor(title: string): number {
 }
 
 /** La copertina di un libro; se manca o non si carica, un riquadro colorato con titolo e autore. */
-export default function Cover({ src, title, authors, loading = 'lazy', width = 400 }: Props) {
+export default function Cover({ src, title, authors, loading = 'lazy', width = 400, bare = false }: Props) {
   // Si prova prima la versione più grande; se non si carica, la miniatura salvata; poi il riquadro.
   const [stage, setStage] = useState<'sized' | 'original' | 'failed'>('sized')
 
@@ -31,8 +33,8 @@ export default function Cover({ src, title, authors, loading = 'lazy', width = 4
   if (!src || stage === 'failed') {
     return (
       <div className="cover cover-missing" data-tint={tintFor(title)}>
-        <span className="cover-title">{title}</span>
-        {authors && <span className="cover-authors">{authors}</span>}
+        {!bare && <span className="cover-title">{title}</span>}
+        {!bare && authors && <span className="cover-authors">{authors}</span>}
       </div>
     )
   }

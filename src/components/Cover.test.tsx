@@ -61,3 +61,10 @@ describe('copertine di Google Books', () => {
     expect(screen.getByText('Titolo')).toBeInTheDocument()
   })
 })
+
+test('miniatura senza copertina: solo il riquadro colorato, senza ripetere titolo e autore', () => {
+  const { container } = render(<Cover src={null} title="Il nome della rosa" authors="Umberto Eco" bare />)
+  expect(container.querySelector('.cover-missing')).toBeInTheDocument()
+  expect(screen.queryByText('Il nome della rosa')).not.toBeInTheDocument()
+  expect(screen.queryByText('Umberto Eco')).not.toBeInTheDocument()
+})

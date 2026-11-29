@@ -1,28 +1,28 @@
-"""Disegna le icone dell'app: tre libri in piedi su uno scaffale.
+"""Disegna le icone dell'app: una pagina di quaderno con il margine rosso e tre righe di libri.
 Uso: python3 scripts/make-icons.py   (richiede Pillow)"""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-INK = (20, 33, 58)
-PAPER = (230, 237, 240)
-BOOKS = [((201, 216, 192), 0.50), ((180, 35, 44), 0.62), ((185, 203, 218), 0.44)]
+PAPER = (238, 240, 234)
+INK = (35, 48, 43)
+PENCIL = (194, 65, 45)
+BOOKS = [(201, 216, 192), (185, 203, 218), (231, 201, 181)]
 OUT = Path(__file__).resolve().parent.parent / "public"
 
 
 def draw(size: int, scale: int = 4) -> Image.Image:
     s = size * scale
-    image = Image.new("RGB", (s, s), INK)
+    image = Image.new("RGB", (s, s), PAPER)
     d = ImageDraw.Draw(image)
     # Tutto sta nell'80% centrale, così l'icona regge anche il ritaglio rotondo di Android.
-    shelf_y = int(s * 0.72)
-    left, right = int(s * 0.2), int(s * 0.8)
-    width = (right - left) // len(BOOKS)
-    gap = int(s * 0.025)
-    for index, (color, height) in enumerate(BOOKS):
-        x0 = left + index * width + gap // 2
-        x1 = left + (index + 1) * width - gap // 2
-        d.rounded_rectangle([x0, shelf_y - int(s * height), x1, shelf_y], radius=int(s * 0.012), fill=color)
-    d.rectangle([int(s * 0.14), shelf_y, int(s * 0.86), shelf_y + int(s * 0.035)], fill=PAPER)
+    d.rectangle([int(s * 0.22), 0, int(s * 0.22) + int(s * 0.02), s], fill=PENCIL)
+    for index, color in enumerate(BOOKS):
+        top = int(s * (0.24 + index * 0.19))
+        d.rounded_rectangle(
+            [int(s * 0.31), top, int(s * 0.41), top + int(s * 0.14)], radius=int(s * 0.008), fill=color, outline=INK, width=max(1, int(s * 0.006))
+        )
+        d.rectangle([int(s * 0.47), top + int(s * 0.035), int(s * 0.78), top + int(s * 0.06)], fill=INK)
+        d.rectangle([int(s * 0.47), top + int(s * 0.09), int(s * 0.66), top + int(s * 0.105)], fill=(92, 106, 99))
     return image.resize((size, size), Image.LANCZOS)
 
 

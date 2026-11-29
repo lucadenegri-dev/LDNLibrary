@@ -7,7 +7,29 @@ import { loadBooksCache, saveBooksCache } from '../lib/cache'
 import { coverSources, directSources } from '../lib/covers'
 import { classifyError, type ProblemKind } from '../lib/errors'
 import { filterBooks, groupByYear, readBooks, wishlistBooks } from '../lib/library'
+import { formatPrice } from '../lib/price'
+import { shortReadDate } from '../lib/readDate'
 import type { Book } from '../lib/types'
+
+/** Una riga dell'elenco: copertina piccola, titolo e autore, e a destra la data o il prezzo. */
+function BookRow({ book, src, meta }: { book: Book; src: string | null; meta: string }) {
+  return (
+    <li>
+      <Link
+        to={`/libro/${book.id}`}
+        className="row-item"
+        aria-label={[book.title, book.authors].filter(Boolean).join(', ')}
+      >
+        <Cover src={src} title={book.title} authors={book.authors} width={200} bare />
+        <span className="row-text">
+          <span className="row-title">{book.title}</span>
+          {book.authors && <span className="row-authors">{book.authors}</span>}
+        </span>
+        {meta && <span className="row-meta">{meta}</span>}
+      </Link>
+    </li>
+  )
+}
 
 export default function Library() {
   // Si parte dall'ultimo elenco salvato sul dispositivo, così le copertine compaiono subito.
@@ -108,17 +130,14 @@ export default function Library() {
       )}
 
       {section === 'wishlist' && visible.length > 0 && (
-        <ul className="grid wishlist-grid">
+        <ul className="rows">
           {visible.map((book) => (
-            <li key={book.id}>
-              <Link
-                to={`/libro/${book.id}`}
-                className="grid-item"
-                aria-label={[book.title, book.authors].filter(Boolean).join(', ')}
-              >
-                <Cover src={sources[book.id] ?? null} title={book.title} authors={book.authors} />
-              </Link>
-            </li>
+            <BookRow
+              key={book.id}
+              book={book}
+              src={sources[book.id] ?? null}
+              meta={book.price === null ? '' : formatPrice(book.price)}
+            />
           ))}
         </ul>
       )}
@@ -131,33 +150,29 @@ export default function Library() {
               {group.books.length === 1 ? '1 libro' : `${group.books.length} libri`}
             </span>
           </div>
-          <ul className="grid">
+          <ul className="rows">
             {group.books.map((book) => (
-              <li key={book.id}>
-                <Link
-                  to={`/libro/${book.id}`}
-                  className="grid-item"
-                  aria-label={[book.title, book.authors].filter(Boolean).join(', ')}
-                >
-                  <Cover src={sources[book.id] ?? null} title={book.title} authors={book.authors} />
-                </Link>
-              </li>
+              <BookRow
+                key={book.id}
+                book={book}
+                src={sources[book.id] ?? null}
+                meta={book.readDate ? shortReadDate(book.readDate, book.readPrecision) : ''}
+              />
             ))}
           </ul>
         </section>
       ))}
 
       {problem ? (
-        <button type="button" className="fab" aria-label="Aggiungi un libro" disabled>
-          <span aria-hidden="true">+</span>
+        <button type="button" className="add-bar" disabled>
+          Aggiungi un libro
         </button>
       ) : (
         <Link
           to={section === 'wishlist' ? '/aggiungi?lista=wishlist' : '/aggiungi'}
-          className="fab"
-          aria-label="Aggiungi un libro"
+          className="add-bar"
         >
-          <span aria-hidden="true">+</span>
+          Aggiungi un libro
         </Link>
       )}
     </main>

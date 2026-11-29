@@ -8,7 +8,7 @@ import { deleteBook, getBook, updateBook } from '../lib/booksRepo'
 import { loadBooksCache } from '../lib/cache'
 import { coverSources, removeCover, uploadCover } from '../lib/covers'
 import { classifyError, problemMessage, type ProblemKind } from '../lib/errors'
-import { formatPrice, isWebLink } from '../lib/price'
+import { formatPrice, isWebLink, siteName } from '../lib/price'
 import { readSentence, todayLocal, wishlistSince } from '../lib/readDate'
 import type { Book, BookDraft, ReadPrecision } from '../lib/types'
 import ReadDateField from '../components/ReadDateField'
@@ -195,7 +195,7 @@ export default function BookDetail() {
         inWishlist && whereToBuy ? (
           isWebLink(whereToBuy) ? (
             <a href={whereToBuy.trim()} target="_blank" rel="noopener noreferrer">
-              {whereToBuy}
+              {siteName(whereToBuy)}
             </a>
           ) : (
             whereToBuy

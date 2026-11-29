@@ -1,4 +1,12 @@
-import { formatReadDate, readSentence, readYear, toStoredDate, todayLocal, wishlistSince } from './readDate'
+import {
+  formatReadDate,
+  readSentence,
+  readYear,
+  shortReadDate,
+  toStoredDate,
+  todayLocal,
+  wishlistSince,
+} from './readDate'
 
 test('oggi nel fuso locale, anche poco dopo mezzanotte', () => {
   expect(todayLocal(new Date(2026, 10, 28, 0, 30))).toBe('2026-11-28')
@@ -48,4 +56,11 @@ test('da quando un libro è in wishlist, dalla data di inserimento', () => {
 test('data di inserimento illeggibile: nessuna data inventata', () => {
   expect(wishlistSince('c')).toBe('In wishlist')
   expect(wishlistSince('')).toBe('In wishlist')
+})
+
+test('data breve per le righe dell’elenco: l’anno sta già nell’intestazione', () => {
+  expect(shortReadDate('2026-11-28', 'day')).toBe('28 nov')
+  expect(shortReadDate('2026-03-01', 'day')).toBe('1 mar')
+  expect(shortReadDate('2026-05-14', 'month')).toBe('mag')
+  expect(shortReadDate('2008-01-01', 'year')).toBe('')
 })

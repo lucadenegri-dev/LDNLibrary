@@ -201,3 +201,37 @@ describe('letti e wishlist', () => {
     expect(await screen.findByRole('link', { name: /barone/ })).toHaveAttribute('href', '/libro/w1')
   })
 })
+
+describe('righe dell’elenco', () => {
+  test('ogni libro letto mostra titolo, autore e quando è stato letto', async () => {
+    mockedList.mockResolvedValue([
+      rosa,
+      book('m', { title: 'Solo il mese', readDate: '2026-05-01', readPrecision: 'month' }),
+      book('y', { title: 'Solo l’anno', readDate: '2026-01-01', readPrecision: 'year' }),
+    ])
+    renderScreen(<Library />)
+    const row = await screen.findByRole('link', { name: /Il nome della rosa/ })
+    expect(within(row).getByText('Il nome della rosa')).toBeInTheDocument()
+    expect(within(row).getByText('Umberto Eco')).toBeInTheDocument()
+    expect(within(row).getByText('28 nov')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Solo il mese/ })).getByText('mag')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Solo l’anno/ })).queryByText(/gen|2026/)).not.toBeInTheDocument()
+  })
+
+  test('in wishlist la riga mostra il prezzo, quando c’è', async () => {
+    mockedList.mockResolvedValue([
+      book('w1', { status: 'wishlist', readDate: null, title: 'Siddhartha', authors: 'Hermann Hesse', price: 13 }),
+      book('w2', { status: 'wishlist', readDate: null, title: 'Senza prezzo', authors: 'Qualcuno' }),
+    ])
+    renderScreen(<Library />, { route: '/?lista=wishlist' })
+    const row = await screen.findByRole('link', { name: /Siddhartha/ })
+    expect(within(row).getByText('13,00 €')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /Senza prezzo/ })).queryByText(/€/)).not.toBeInTheDocument()
+  })
+
+  test('il bottone per aggiungere dice cosa fa, a parole', async () => {
+    mockedList.mockResolvedValue([rosa])
+    renderScreen(<Library />)
+    expect(await screen.findByRole('link', { name: 'Aggiungi un libro' })).toHaveTextContent('Aggiungi un libro')
+  })
+})
