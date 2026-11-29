@@ -26,6 +26,8 @@ export type Edition = {
   translator?: string | null
   /** Prezzo di copertina in euro. */
   price?: number | null
+  /** L'indirizzo della pagina da cui arrivano i dati: diventa il "dove comprarlo". */
+  pageUrl?: string | null
 }
 
 /** In quale delle due liste sta il libro. */

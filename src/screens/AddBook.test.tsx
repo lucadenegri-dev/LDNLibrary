@@ -429,6 +429,7 @@ describe('lettura dalla pagina dell’editore', () => {
     series: 'Piccola Biblioteca Adelphi, 32',
     translator: 'Massimo Mila',
     price: 13,
+    pageUrl: 'https://www.adelphi.it/libro/9788845901843',
   }
 
   test('ISBN Adelphi: usa la pagina dell’editore e non interroga Google', async () => {
@@ -461,6 +462,7 @@ describe('lettura dalla pagina dell’editore', () => {
     renderScreen(<AddBook />, { route: '/aggiungi?lista=wishlist', path: '/aggiungi' })
     await typeIsbn(ADELPHI_ISBN)
     expect(await screen.findByLabelText('Prezzo')).toHaveValue('13,00')
+    expect(screen.getByLabelText('Dove comprarlo')).toHaveValue('https://www.adelphi.it/libro/9788845901843')
   })
 
   describe('incolla il link', () => {

@@ -49,6 +49,8 @@ export function draftFromEdition(edition: Edition, today: string, status: BookSt
     series: edition.series ?? null,
     translator: edition.translator ?? null,
     price: edition.price ?? null,
+    // Si vede solo finché il libro è in wishlist, ma si conserva comunque.
+    whereToBuy: edition.pageUrl ?? null,
     description: edition.description,
     coverUrl: edition.coverUrl,
   }

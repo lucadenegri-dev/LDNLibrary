@@ -159,6 +159,7 @@ export function parseBookPage(html: string, pageUrl: string): Edition | null {
       : (names(book.translator)[0] ?? null),
     // Il prezzo di copertina (barrato quando il sito applica uno sconto), altrimenti quello dell'offerta.
     price: amount(textOf('.price-strike')) ?? amount(isObject(offers) ? offers.price : null),
+    pageUrl: webUrl(pageUrl, pageUrl),
   }
 }
 

@@ -228,3 +228,11 @@ test('un’edizione letta dalla pagina dell’editore porta collana, traduzione 
   })
   expect(fromRow({ id: 'b', title: 'T', series: 'S', translator: 'X' })).toMatchObject({ series: 'S', translator: 'X' })
 })
+
+test('la pagina da cui arrivano i dati diventa il "dove comprarlo"', () => {
+  const fromPage: Edition = { ...edition, pageUrl: 'https://www.adelphi.it/libro/9788845901843' }
+  expect(draftFromEdition(fromPage, '2026-11-29', 'wishlist').whereToBuy).toBe(
+    'https://www.adelphi.it/libro/9788845901843',
+  )
+  expect(draftFromEdition(edition, '2026-11-29', 'wishlist').whereToBuy).toBeNull()
+})

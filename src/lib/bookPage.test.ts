@@ -29,7 +29,16 @@ describe('lettura dei dati da una pagina', () => {
       series: 'Piccola Biblioteca Adelphi, 32',
       translator: 'Traduttore Esempio',
       price: 13,
+      pageUrl: URL_ADELPHI,
     })
+  })
+
+  test('ricorda l’indirizzo della pagina, che serve come "dove comprarlo"', () => {
+    const html = '<html><head><meta property="og:title" content="T" /></head></html>'
+    expect(parseBookPage(html, 'https://www.example.com/libri/t?ref=1')?.pageUrl).toBe(
+      'https://www.example.com/libri/t?ref=1',
+    )
+    expect(parseBookPage(html, 'non un indirizzo')?.pageUrl).toBeNull()
   })
 
   test('gli a capo dentro la sinossi restano a capo', () => {
